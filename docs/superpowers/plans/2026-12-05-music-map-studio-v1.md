@@ -143,9 +143,9 @@ expect(result.ok && result.value[0].measures).toHaveLength(2)
 expect(parseNotation('[Intro]\nA || D |')).toMatchObject({ ok: false, issues: [{ line: 2, column: 4 }] })
 ```
 
-  Fixar estrutura projetada com durações `2/1`, `1/3` e indefinida. Cobrir decimal `1.5`, várias seções, linhas vazias, cifras pedidas, `A@`, `A@-1`, `A@0`, `F@1/0`, `%@2`, mistura com `%` e texto sem seção. Fragmento iniciado em `%` deve passar pela sintaxe para avaliação no projeto.
+  Fixar estrutura projetada com durações `2/1`, `1/3` e indefinida. Cobrir decimal `1.5`, várias seções, linhas vazias, cifras pedidas, `A@`, `A@-1`, `A@0`, `F@1/0`, `%@2`, mistura com `%` e texto sem seção. Fragmento iniciado em `%` deve passar pela sintaxe para avaliação no projeto. Cobrir `Cm(maj7)` sem aspas e ida e volta de cifras personalizadas com espaços, `|`, `@`, aspas, barras invertidas e quebras de linha, além de cabeçalhos `["nome JSON"]`. Exercitar duração após a aspa de fechamento, escapes inválidos, aspas incompletas, símbolos vazios e `%` entre aspas.
 - [ ] **Vermelho.** `npm test -- tests/unit/notation.test.ts` falha pela ausência de parser e serializador.
-- [ ] **Implementação mínima.** Ler linhas completas e tokens com posição. Separar cifra e duração pelo `@`, validar cifra pelo léxico de acordes e chamar o domínio para duração. O serializador usa os nomes das seções, barras e a grafia exata da duração.
+- [ ] **Implementação mínima.** Ler linhas completas e tokens com posição. Validar cifras simples pelo léxico e ler cifras entre aspas com os escapes de string JSON. Separar a duração pelo `@` que fica fora das aspas e chamar o domínio para duração. Preservar símbolos citados conforme decodificados e rejeitar símbolos em branco ou reservados. Aceitar nomes de seção com a forma simples ou como string JSON imediatamente após `[`. O serializador prefere formas simples quando preservam o valor, usa aspas onde necessário e mantém a grafia exata da duração.
 - [ ] **Verde e refatoração.** Repetir o comando focal e os checks comuns. A notação mantém o contexto semântico e IDs fora de seus contratos.
 - [ ] **Commit.** `git commit -m "feat: parse and render quick chord notation"`.
 

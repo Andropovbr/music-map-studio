@@ -99,6 +99,10 @@ Desfazer restaura a versão anterior completa, inclusive IDs, durações, aparê
 
 Uma duração opcional é escrita como `cifra@valor`, sem espaços em torno de `@`. O valor pode ser um inteiro positivo, um decimal positivo com ponto ou uma fração positiva escrita como dois inteiros separados por `/`. Um acorde sem `@` fica com duração indefinida. O sufixo é exclusivo de acordes. O parser indica a posição de valores inválidos, como `A@`, `D@0`, `F@1/0` e `%@2`.
 
+Cifras usuais, incluindo `Cm(maj7)`, usam a forma simples. Uma cifra personalizada pode ser uma string JSON entre aspas duplas. Dentro das aspas, os escapes seguem a sintaxe JSON e espaços, `|` e `@` fazem parte do símbolo. A duração aparece fora das aspas, como em `"Pedal | A@B"@1/3`. O símbolo decodificado é preservado exatamente. Cifras vazias ou compostas apenas de espaços são inválidas, e `%` continua reservado à repetição, inclusive quando escrito entre aspas ou cercado de espaços.
+
+Um cabeçalho pode trazer uma string JSON logo após `[`, como em `["Ponte\nFinal"]`. A aspa imediatamente após `[` identifica essa forma, e `]` encerra o cabeçalho. A forma simples preserva os caracteres entre o primeiro e o último colchete da linha. Ao gerar texto, usar cifras simples sempre que o léxico aceitar o símbolo e manter nomes de seção na forma simples quando puderem ser lidos sem ambiguidade. Citar nomes que começam com aspa dupla ou contêm caracteres de controle, incluindo quebras de linha. O parser localiza strings e escapes inválidos em linha e coluna.
+
 ```text
 [Intro]
 A@2 D@1/2 F | G Bb@1.5 | % |
@@ -113,7 +117,7 @@ Criar e adicionar trechos são os usos principais. Ao adicionar, a aplicação g
 
 Se `F F` virar `F` e as ocorrências forem indistinguíveis no texto, a aplicação explica quais personalizações podem ser perdidas e pede confirmação. Na V1, a resolução aceita é substituir explicitamente o trecho ambíguo, criando novos IDs e descartando as personalizações afetadas. Cancelar mantém o projeto original, e uma substituição confirmada entra no histórico como uma operação.
 
-O parser pode aceitar um fragmento que começa com `%` e deixar a verificação do compasso anterior para o documento candidato. A conversão de ida e volta pelo texto preserva a estrutura musical básica e as durações explícitas e indefinidas. JSON é o formato de preservação integral de dados e personalizações.
+O parser pode aceitar um fragmento que começa com `%` e deixar a verificação do compasso anterior para o documento candidato. A conversão de ida e volta pelo texto preserva os nomes de seção, os símbolos de acorde válidos, a ordem dos eventos e compassos e as durações explícitas e indefinidas. O arquivo de projeto JSON preserva também os IDs, as anotações, a aparência e as configurações.
 
 ### Importação, exportação e recuperação
 
@@ -148,7 +152,7 @@ O desenvolvimento usa `npm run dev`. A distribuição usa `npm run build` e empa
 ### Verificação dos contratos de duração, apresentação e armazenamento
 
 - **Fórmula e precisão.** Testar o padrão `4/4`, todos os denominadores permitidos e a rejeição de denominadores fora da lista, como `3` e `64`. Testar a igualdade de `0.5`, `1/2` e `2/4`, a soma exata de `0.1` e `0.2`, três valores de `1/3` somando uma unidade e a rejeição de uma soma com excesso mesmo quando o excesso é pequeno. Cobrir a conversão `1/3 → 2/3 → 1/3` entre `4/4` e `6/8`, a rejeição de um resultado fora da faixa representável e a comparação de repetições com durações equivalentes. Na importação, rejeitar literais fora da faixa segura ou fracionários em campos inteiros, incluindo `9007199254740990.1`.
-- **Entrada rápida.** Testar múltiplos acordes com inteiro, decimal, fração e ausência de duração, incluindo `D/F#@1/3`. Testar erros localizados para sufixo vazio, duração zero ou negativa, denominador zero e sufixo em `%`. Verificar a conversão de ida e volta e a remoção intencional de uma duração ao apagar seu sufixo.
+- **Entrada rápida.** Testar múltiplos acordes com inteiro, decimal, fração e ausência de duração, incluindo `D/F#@1/3`. Testar erros localizados para sufixo vazio, duração zero ou negativa, denominador zero, sufixo em `%` e strings JSON inválidas. Verificar a conversão de ida e volta com cifras personalizadas, escapes, nomes de seção com quebras de linha e a remoção intencional de uma duração ao apagar seu sufixo.
 - **Propriedades por ocorrência.** Verificar que a anotação permanece na ocorrência musical e acompanha seu ID ao mover, desfazer e exportar. Verificar cor, negrito e sublinhado no mapa de apresentação, preservados também no JSON, e confirmar que ajustar a aparência preserva os dados de `song`.
 - **Armazenamento indisponível.** Simular falhas de acesso, leitura e gravação. Verificar que é possível criar ou importar após falha de recuperação. Após falha de gravação, verificar operação aplicada, Desfazer, Refazer, importação confirmada, aviso visível e exportação da versão atual em memória.
 
