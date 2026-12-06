@@ -5,6 +5,7 @@ const chromiumExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 export default defineConfig({
   testDir: './tests/e2e',
+  testIgnore: '**/offline-package.spec.ts',
   use: { baseURL },
   webServer: {
     command: 'npm run dev -- --port 4173 --strictPort',

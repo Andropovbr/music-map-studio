@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:offline": "playwright test --config=playwright.offline.config.ts",
     "check": "tsc --noEmit"
   },
   "devDependencies": {

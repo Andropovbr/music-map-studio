@@ -1,6 +1,9 @@
 /node_modules/
 /dist/
+/release/
 /coverage/
 /test-results/
+/test-results-offline/
 /playwright-report/
+__pycache__/
 *.tsbuildinfo
