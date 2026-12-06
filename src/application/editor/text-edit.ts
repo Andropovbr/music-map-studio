@@ -307,10 +307,9 @@ function completeMeasureMatches(before: readonly TextKeys[], after: readonly Tex
 
 function reconcileMeasureMatches(
   proposed: ReadonlyMap<number, number>,
-  previousEvents: readonly EventPosition<MeasureEvent>[],
+  previousMeasures: ReadonlyMap<MeasureEvent, number>,
   eventMatches: readonly ReadonlyMap<number, MeasureEvent>[],
 ) {
-  const previousMeasures = new Map(previousEvents.map(({ event, measure }) => [event, measure]))
   const destinations = new Map<number, Set<number>>()
   const sources = new Map<number, Set<number>>()
   for (const [after, matches] of eventMatches.entries()) {
@@ -368,9 +367,144 @@ function reconcileMeasureMatches(
   return matches
 }
 
+function stableRepeatSlots(
+  section: Section,
+  draft: NotationSection,
+  previousMeasures: ReadonlyMap<MeasureEvent, number>,
+  eventMatches: readonly ReadonlyMap<number, MeasureEvent>[],
+): number[] {
+  if (section.measures.length !== draft.measures.length || !section.measures.every((measure, index) =>
+    measure.events[0]?.kind === draft.measures[index].events[0]?.kind,
+  )) return []
+
+  const crossings = Array<number>(section.measures.length).fill(0)
+  const retained = new Set<number>()
+  const relocated = new Set<number>()
+  for (const [after, matches] of eventMatches.entries()) {
+    for (const event of matches.values()) {
+      const before = previousMeasures.get(event)!
+      if (before === after) {
+        retained.add(before)
+      } else {
+        relocated.add(before)
+        relocated.add(after)
+        crossings[Math.min(before, after)]++
+        crossings[Math.max(before, after)]--
+      }
+    }
+  }
+
+  // Um % permanece no mesmo lugar apenas se nenhum evento reconhecido passou por ele.
+  const stable: number[] = []
+  let active = 0
+  let stablePredecessor = true
+  for (const [index, measure] of section.measures.entries()) {
+    active += crossings[index]
+    if (measure.events[0]?.kind === 'chord') {
+      stablePredecessor = retained.has(index) || !relocated.has(index)
+    } else if (active === 0 && stablePredecessor && measure.events[0]?.kind === 'repeat') {
+      stable.push(index)
+    }
+  }
+  return stable
+}
+
+function repeatRunMatches(
+  before: readonly Measure[],
+  after: readonly NotationMeasure[],
+  previousMeasures: ReadonlyMap<MeasureEvent, number>,
+  eventMatches: readonly ReadonlyMap<number, MeasureEvent>[],
+): Match[] {
+  function countRepeats(measures: readonly NotationMeasure[], start: number) {
+    let count = 0
+    while (measures[start + count]?.events[0]?.kind === 'repeat') count++
+    return count
+  }
+
+  const matches: Match[] = []
+  for (const [target, events] of eventMatches.entries()) {
+    const first = events.get(0)
+    if (first?.kind !== 'chord' || after[target + 1]?.events[0]?.kind !== 'repeat') continue
+    const source = previousMeasures.get(first)!
+    const previous = before[source].events
+    if (previous.length !== after[target].events.length || !previous.every((event, index) => events.get(index) === event)) continue
+
+    const count = countRepeats(after, target + 1)
+    if (countRepeats(before, source + 1) !== count) continue
+    for (let offset = 1; offset <= count; offset++) matches.push({ before: source + offset, after: target + offset })
+  }
+  return matches
+}
+
+function possibleRepeatOrigins(
+  before: readonly Measure[],
+  after: readonly Measure[],
+  previousMeasures: ReadonlyMap<MeasureEvent, number>,
+  eventMatches: readonly ReadonlyMap<number, MeasureEvent>[],
+  matchedEvents: ReadonlySet<MeasureEvent>,
+) {
+  const possibleSources = new Map<string, readonly string[]>()
+  const firstTarget = Array<number>(before.length).fill(after.length)
+  const lastTarget = Array<number>(before.length).fill(-1)
+  for (const [target, matches] of eventMatches.entries()) {
+    for (const event of matches.values()) {
+      const source = previousMeasures.get(event)!
+      firstTarget[source] = Math.min(firstTarget[source], target)
+      lastTarget[source] = Math.max(lastTarget[source], target)
+    }
+  }
+
+  const firstLaterTarget = Array<number>(before.length + 1).fill(after.length)
+  for (let index = before.length - 1; index >= 0; index--) {
+    firstLaterTarget[index] = Math.min(firstTarget[index], firstLaterTarget[index + 1])
+  }
+
+  // Use como fronteira apenas um compasso que nenhum evento reconhecido cruzou.
+  const boundaries: Match[] = []
+  let lastEarlierTarget = -1
+  for (const [source, target] of firstTarget.entries()) {
+    if (target === lastTarget[source] && lastEarlierTarget < target && target < firstLaterTarget[source + 1]) {
+      boundaries.push({ before: source, after: target })
+    }
+    lastEarlierTarget = Math.max(lastEarlierTarget, lastTarget[source])
+  }
+  boundaries.push({ before: before.length, after: after.length })
+
+  const regions: { sources: string[]; targets: string[] }[] = []
+  let previousStart = 0
+  let nextStart = 0
+  for (const boundary of boundaries) {
+    const sources = before.slice(previousStart, boundary.before).flatMap(({ events: [event] }) =>
+      event.kind === 'repeat' && !matchedEvents.has(event) ? [event.id] : [],
+    )
+    const targets: string[] = []
+    for (let index = nextStart; index < boundary.after; index++) {
+      const [event] = after[index].events
+      if (event.kind === 'repeat' && !eventMatches[index].has(0)) targets.push(event.id)
+    }
+    regions.push({ sources, targets })
+    previousStart = boundary.before + 1
+    nextStart = boundary.after + 1
+  }
+
+  // Um bloco movido pode deixar repetições de lados opostos sem contraparte local.
+  const sourcesWithoutTargets = regions.flatMap(({ sources, targets }) => targets.length === 0 ? sources : [])
+  const surplusSources = regions.flatMap(({ sources, targets }) => sources.length > targets.length ? sources : [])
+  for (const { sources, targets } of regions) {
+    const alternatives = targets.length > sources.length
+      ? [...sources, ...(sources.length === 0 ? surplusSources : sourcesWithoutTargets)]
+      : sources
+    if (alternatives.length > 0) {
+      for (const id of targets) possibleSources.set(id, alternatives)
+    }
+  }
+  return possibleSources
+}
+
 function replaceSection(project: Project, section: Section, draft: NotationSection, allocate: AllocateId) {
   const previousEvents = eventPositions(section.measures)
   const nextEvents = eventPositions(draft.measures)
+  const previousMeasureByEvent = new Map(previousEvents.map(({ event, measure }) => [event, measure]))
   const previousChords = previousEvents.filter(({ event }) => event.kind === 'chord')
   const nextChords = nextEvents.filter(({ event }) => event.kind === 'chord')
   const uniqueChords = uniqueEventMatches(previousChords, nextChords, 'withoutDuration')
@@ -393,6 +527,7 @@ function replaceSection(project: Project, section: Section, draft: NotationSecti
   const durationChanges: { event: MeasureEvent; measure: number; index: number; before: string; after: string }[] = []
   function matchMeasureEvents(beforeMeasure: number, afterMeasure: number) {
     const previous = section.measures[beforeMeasure].events
+    if (previous[0]?.kind === 'repeat') return
     const beforeKeys = previous.map(eventKeys)
     const afterKeys = draft.measures[afterMeasure].events.map(eventKeys)
     for (const [after, before] of matchSequence(beforeKeys, afterKeys)) {
@@ -434,6 +569,16 @@ function replaceSection(project: Project, section: Section, draft: NotationSecti
   for (const { before, after } of uniqueChords) {
     matchEvent(before.event, after.measure, after.index)
   }
+  for (const { before, after } of repeatRunMatches(section.measures, draft.measures, previousMeasureByEvent, eventMatches)) {
+    matchEvent(section.measures[before].events[0], after, 0)
+  }
+  for (const [after, before] of proposedMeasures) {
+    const [event] = section.measures[before].events
+    if (event.kind === 'repeat' && draft.measures[after].events[0]?.kind === 'repeat') matchEvent(event, after, 0)
+  }
+  for (const slot of stableRepeatSlots(section, draft, previousMeasureByEvent, eventMatches)) {
+    matchEvent(section.measures[slot].events[0], slot, 0)
+  }
 
   const appearances = createAppearanceMap(project.presentation.chords)
   const ambiguousSymbols = new Set(nextChords.flatMap(({ event, measure, index }) =>
@@ -450,7 +595,7 @@ function replaceSection(project: Project, section: Section, draft: NotationSecti
     }
   }
 
-  const measureMatches = reconcileMeasureMatches(proposedMeasures, previousEvents, eventMatches)
+  const measureMatches = reconcileMeasureMatches(proposedMeasures, previousMeasureByEvent, eventMatches)
   const measures = draft.measures.map((measure, index): Measure => {
     const previousIndex = measureMatches.get(index)
     return {
@@ -458,7 +603,8 @@ function replaceSection(project: Project, section: Section, draft: NotationSecti
       events: measure.events.map((event, eventIndex) => materializeEvent(event, allocate, eventMatches[index].get(eventIndex))),
     }
   })
-  return { section: { ...section, name: draft.name, measures }, losses }
+  const possibleRepeatSources = possibleRepeatOrigins(section.measures, measures, previousMeasureByEvent, eventMatches, matchedEvents)
+  return { section: { ...section, name: draft.name, measures }, losses, possibleRepeatSources }
 }
 
 function missingSection(sectionId: string): Diagnostic {
@@ -506,5 +652,9 @@ export function prepareTextEdit(session: Session, target: TextTarget, text: stri
   if (issues.length > 0) return { kind: 'invalid', issues }
   const result = buildCandidate(project, { kind: 'replaceSection', sectionId: section.id, section: replacement.section })
   if (!result.ok) return { kind: 'invalid', issues: result.issues }
-  return prepareCandidate(session, result.value, { textReplacement: true, losses: replacement.losses })
+  return prepareCandidate(session, result.value, {
+    textReplacement: true,
+    losses: replacement.losses,
+    possibleRepeatSources: replacement.possibleRepeatSources,
+  })
 }

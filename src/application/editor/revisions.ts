@@ -18,6 +18,7 @@ export type RepeatImpact = Readonly<{
   measureId: string
   before: readonly EffectiveChord[]
   after: readonly EffectiveChord[]
+  possiblePreviousEventId?: string
 }>
 
 export type ReplacementLoss = Readonly<{
@@ -124,7 +125,11 @@ function sameRepeatContent(
   return sameEffectiveChords(converted, after)
 }
 
-function compareRepeats(current: SongDocument, candidate: SongDocument): RepeatImpact[] {
+function compareRepeats(
+  current: SongDocument,
+  candidate: SongDocument,
+  possibleRepeatSources?: ReadonlyMap<string, readonly string[]>,
+): RepeatImpact[] {
   const previousRepeats = resolveRepeats(current)
   const nextRepeats = resolveRepeats(candidate)
   const impacts: RepeatImpact[] = []
@@ -136,9 +141,22 @@ function compareRepeats(current: SongDocument, candidate: SongDocument): RepeatI
 
       const before = previousRepeats.get(event.id)
       const after = nextRepeats.get(event.id)
-      if (before !== undefined && after !== undefined
-        && !sameRepeatContent(before, after, current.timeSignature.denominator, candidate.timeSignature.denominator)) {
-        impacts.push({ eventId: event.id, sectionId: section.id, measureId: measure.id, before, after })
+      if (after === undefined) continue
+      const location = { eventId: event.id, sectionId: section.id, measureId: measure.id }
+
+      if (before !== undefined) {
+        if (!sameRepeatContent(before, after, current.timeSignature.denominator, candidate.timeSignature.denominator)) {
+          impacts.push({ ...location, before, after })
+        }
+        continue
+      }
+
+      for (const possiblePreviousEventId of possibleRepeatSources?.get(event.id) ?? []) {
+        const possibleBefore = previousRepeats.get(possiblePreviousEventId)
+        if (possibleBefore !== undefined
+          && !sameRepeatContent(possibleBefore, after, current.timeSignature.denominator, candidate.timeSignature.denominator)) {
+          impacts.push({ ...location, before: possibleBefore, after, possiblePreviousEventId })
+        }
       }
     }
   }
@@ -148,7 +166,11 @@ function compareRepeats(current: SongDocument, candidate: SongDocument): RepeatI
 export function prepareCandidate(
   session: Session,
   candidate: Project,
-  options?: { textReplacement?: boolean; losses?: readonly ReplacementLoss[] },
+  options?: {
+    textReplacement?: boolean
+    losses?: readonly ReplacementLoss[]
+    possibleRepeatSources?: ReadonlyMap<string, readonly string[]>
+  },
 ): Preparation {
   const issues = validateProject(candidate)
   if (issues.length > 0) return { kind: 'invalid', issues }
@@ -156,7 +178,7 @@ export function prepareCandidate(
 
   const snapshot = snapshotProject(candidate)
   const repeatImpacts = options?.textReplacement || !sameStructure(session.current.song, snapshot.song)
-    ? compareRepeats(session.current.song, snapshot.song)
+    ? compareRepeats(session.current.song, snapshot.song, options?.possibleRepeatSources)
     : []
   const change = freezeTree({
     [preparedChangeBrand]: true as const,

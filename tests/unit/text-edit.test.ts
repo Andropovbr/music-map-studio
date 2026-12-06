@@ -485,6 +485,123 @@ test('valida o fragmento no contexto e adiciona todas as seções como uma opera
   })
 })
 
+test('mantém as repetições nas mesmas posições e confirma quando seus acordes mudam', () => {
+  const song = makeSong([[['A'], ['%'], ['D'], ['%']]])
+  const [section] = song.sections
+  const [, first, , second] = section.measures
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nC | % | G | % |', idGenerator()))
+
+  expect(change.repeatImpacts).toEqual([
+    { eventId: first.events[0].id, sectionId: section.id, measureId: first.id, before: [{ symbol: 'A' }], after: [{ symbol: 'C' }] },
+    { eventId: second.events[0].id, sectionId: section.id, measureId: second.id, before: [{ symbol: 'D' }], after: [{ symbol: 'G' }] },
+  ])
+  expect(applyPrepared(session, change, false)).toMatchObject({ ok: false, issues: [{ code: 'confirmation-required' }] })
+  const edited = value(applyPrepared(session, change, true)).current.song.sections[0]
+  expect([edited.measures[1], edited.measures[3]]).toEqual([first, second])
+})
+
+test('pede confirmação sobre o conteúdo de uma repetição com mais de uma origem possível', () => {
+  const song = makeSong([[['A'], ['%'], ['D'], ['%']]])
+  const [section] = song.sections
+  const [, first, , second] = section.measures
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nC | G | % |', idGenerator()))
+  const repeat = change.candidate.song.sections[0].measures[2]
+
+  expect(repeat.events[0].id).toMatch(/^new-/u)
+  expect(change.repeatImpacts).toEqual([
+    {
+      eventId: repeat.events[0].id, sectionId: section.id, measureId: repeat.id,
+      before: [{ symbol: 'A' }], after: [{ symbol: 'G' }], possiblePreviousEventId: first.events[0].id,
+    },
+    {
+      eventId: repeat.events[0].id, sectionId: section.id, measureId: repeat.id,
+      before: [{ symbol: 'D' }], after: [{ symbol: 'G' }], possiblePreviousEventId: second.events[0].id,
+    },
+  ])
+  expect(applyPrepared(session, change, false)).toMatchObject({ ok: false, issues: [{ code: 'confirmation-required' }] })
+})
+
+test('aceita substituir repetições ambíguas quando todas repetem o mesmo conteúdo', () => {
+  const song = makeSong([[['A'], ['%'], ['%']]])
+  const [section] = song.sections
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nA | % |', idGenerator()))
+
+  expect(change.repeatImpacts).toEqual([])
+  const edited = value(applyPrepared(session, change, false)).current.song.sections[0]
+  expect(edited.measures[1].events[0].id).toMatch(/^new-/u)
+})
+
+test('limita origens de repetições ambíguas aos intervalos separados por compassos reconhecidos', () => {
+  const song = makeSong([[['A'], ['%'], ['%'], ['D'], ['%'], ['%']]])
+  const [section] = song.sections
+  const [a, , , d] = section.measures
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nA | % | D | % |', idGenerator()))
+
+  expect(change.repeatImpacts).toEqual([])
+  const edited = value(applyPrepared(session, change, false)).current.song.sections[0]
+  expect([edited.measures[0], edited.measures[2]]).toEqual([a, d])
+  expect(edited.measures[1].events[0].id).toMatch(/^new-/u)
+  expect(edited.measures[3].events[0].id).toMatch(/^new-/u)
+})
+
+test('move as repetições com seus predecessores quando os blocos reordenados são reconhecíveis', () => {
+  const song = makeSong([[['A'], ['%'], ['D'], ['%']]])
+  const [section] = song.sections
+  const [a, first, d, second] = section.measures
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nD | % | A | % |', idGenerator()))
+
+  expect(change.repeatImpacts).toEqual([])
+  expect(value(applyPrepared(session, change, false)).current.song.sections[0].measures).toEqual([d, second, a, first])
+})
+
+test.each([
+  { description: 'uma cadeia', source: [['A'], ['%']], replacement: 'C | % |', before: ['A'], after: ['C'] },
+  {
+    description: 'mais de uma cadeia',
+    source: [['A'], ['%'], ['F'], ['%'], ['%']],
+    replacement: 'C | % | % | G | % |',
+    before: ['A', 'F', 'F'],
+    after: ['C', 'C', 'G'],
+  },
+])('compara repetições que ficaram sem correspondência depois de mover $description', ({ source, replacement, before, after }) => {
+  const song = makeSong([[...source, ['D'], ['%']]])
+  const [section] = song.sections
+  const [d, keptRepeat] = section.measures.slice(-2)
+  const originalRepeats = section.measures.slice(0, -2).flatMap(measure => measure.events)
+    .filter(event => event.kind === 'repeat')
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nD | % | ' + replacement, idGenerator()))
+
+  const edited = change.candidate.song.sections[0]
+  expect(edited.measures.slice(0, 2)).toEqual([d, keptRepeat])
+  const newRepeats = edited.measures.slice(2).filter(measure => measure.events[0].kind === 'repeat')
+  expect(change.repeatImpacts).toEqual(newRepeats.flatMap((measure, index) => originalRepeats.map((event, origin) => ({
+    eventId: measure.events[0].id, sectionId: section.id, measureId: measure.id,
+    before: [{ symbol: before[origin] }], after: [{ symbol: after[index] }], possiblePreviousEventId: event.id,
+  }))))
+  expect(applyPrepared(session, change, false)).toMatchObject({ ok: false, issues: [{ code: 'confirmation-required' }] })
+})
+
+test('mantém origem incerta quando predecessores parcialmente reordenados cruzam repetições', () => {
+  const song = makeSong([[['A', 'B'], ['%'], ['D', 'E'], ['%']]])
+  const [section] = song.sections
+  const session = createSession(projectWithSong(song))
+  const change = prepared(prepareTextEdit(
+    session, { kind: 'section', sectionId: section.id }, '[Seção 1]\nD C | % | A G | % |', idGenerator(),
+  ))
+
+  const edited = change.candidate.song.sections[0]
+  expect(edited.measures[1].events[0].id).toMatch(/^new-/u)
+  expect(edited.measures[3].events[0].id).toMatch(/^new-/u)
+  expect(change.repeatImpacts).toHaveLength(4)
+  expect(applyPrepared(session, change, false)).toMatchObject({ ok: false, issues: [{ code: 'confirmation-required' }] })
+})
+
 test('detecta impactos de duração sobre repetições fora da seção editada', () => {
   const song = makeSong([[[{ symbol: 'A', duration: { numerator: 1, denominator: 1 } }]], [['%'], ['%']]])
   const [section, repeats] = song.sections
