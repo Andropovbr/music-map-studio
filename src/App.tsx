@@ -2,7 +2,10 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from '
 import { createProject, type Project } from './application/document/project'
 import { buildCandidate, type ProjectEdit } from './application/editor/edits'
 import { prepareCandidate, type Preparation, type PreparedChange, type ReplacementLoss } from './application/editor/revisions'
-import { acceptImport, applyAndSave, prepareImport, restoreSession, travelAndSave, type PreparedImport } from './application/editor/session-io'
+import {
+  acceptImport, applyAndSave, prepareImport, requiresReplacementConfirmation, restoreSession, startNewProject, travelAndSave,
+  type PreparedImport, type SessionUpdate,
+} from './application/editor/session-io'
 import { prepareTextEdit, sectionToEditText } from './application/editor/text-edit'
 import type { Diagnostic } from './domain/music/diagnostics'
 import { formatDuration } from './domain/music/duration'
@@ -24,9 +27,10 @@ type Draft =
 type Confirmation = { trigger: HTMLElement | null } & (
   | { kind: 'edit'; change: PreparedChange; onDone?: () => void }
   | { kind: 'import'; prepared: PreparedImport }
+  | { kind: 'new-project'; baseRevision: symbol }
 )
 
-type ImportRead = { kind: 'reading' } | { kind: 'ready'; text: string }
+type ImportRead = { kind: 'reading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
 
 const projectCodec = { decode: decodeProject, encode: encodeProject }
 const autosave = createLocalAutosave(() => window.localStorage, projectCodec)
@@ -98,6 +102,7 @@ export function App(): ReactElement {
   const [showPrintPreview, setShowPrintPreview] = useState(false)
   const issueMessage = useRef<HTMLDivElement>(null)
   const importIssueMessage = useRef<HTMLDivElement>(null)
+  const newProjectButton = useRef<HTMLButtonElement>(null)
   const openProjectButton = useRef<HTMLButtonElement>(null)
   const projectFile = useRef<HTMLInputElement>(null)
   const confirmationDialog = useRef<HTMLDialogElement>(null)
@@ -107,6 +112,11 @@ export function App(): ReactElement {
   const printPreviewButton = useRef<HTMLButtonElement>(null)
   const returnFromPrintPreview = useRef(false)
   const current = session.current
+  const savedMetadata = metadataFields(current.song)
+  const savedFormula = formulaFields(current.song)
+  const hasPendingDraft = draft !== null || hasQuickDraft
+    || metadata.title !== savedMetadata.title || metadata.artist !== savedMetadata.artist || metadata.key !== savedMetadata.key
+    || formula.numerator !== savedFormula.numerator || formula.denominator !== savedFormula.denominator
   const selectedSection = current.song.sections.find(section => section.measures.some(measure =>
     measure.events.some(event => event.kind === 'chord' && event.id === selectedChordId),
   ))
@@ -147,12 +157,7 @@ export function App(): ReactElement {
       return
     }
 
-    const savedMetadata = metadataFields(current.song)
-    const savedFormula = formulaFields(current.song)
-    const hasPendingDraft = draft !== null || hasQuickDraft
-      || metadata.title !== savedMetadata.title || metadata.artist !== savedMetadata.artist || metadata.key !== savedMetadata.key
-      || formula.numerator !== savedFormula.numerator || formula.denominator !== savedFormula.denominator
-    if (result.value.requiresConfirmation || hasPendingDraft) {
+    if (result.value.requiresConfirmation || hasPendingDraft || storageIssue !== undefined) {
       setConfirmation({ kind: 'import', prepared: result.value, trigger: openProjectButton.current })
     } else {
       installImport(result.value, false)
@@ -160,17 +165,23 @@ export function App(): ReactElement {
   })
 
   useEffect(() => {
-    if (importRead?.kind === 'ready' && confirmation === null) finishImportRead(importRead.text)
+    if (confirmation !== null) return
+    if (importRead?.kind === 'ready') finishImportRead(importRead.text)
+    if (importRead?.kind === 'failed') {
+      setImportRead(null)
+      setImportIssues([{ code: 'project-file-read-failed', message: 'Não foi possível ler o arquivo selecionado.' }])
+    }
   }, [importRead, confirmation])
 
   async function readImport(file: File) {
+    const request = { kind: 'reading' } as const
     setImportIssues([])
-    setImportRead({ kind: 'reading' })
+    setImportRead(request)
     try {
-      setImportRead({ kind: 'ready', text: await file.text() })
+      const text = await file.text()
+      setImportRead(active => active === request ? { kind: 'ready', text } : active)
     } catch {
-      setImportRead(null)
-      setImportIssues([{ code: 'project-file-read-failed', message: 'Não foi possível ler o arquivo selecionado.' }])
+      setImportRead(active => active === request ? { kind: 'failed' } : active)
     }
   }
 
@@ -180,16 +191,40 @@ export function App(): ReactElement {
       setImportIssues(result.issues)
       return
     }
-    const { song } = result.value.session.current
-    setSessionUpdate(result.value)
+    installSession(result.value, 'Projeto aberto.')
+  }
+
+  function requestNewProject(trigger: HTMLElement) {
+    if (hasPendingDraft || requiresReplacementConfirmation(session) || storageIssue !== undefined) {
+      setConfirmation({ kind: 'new-project', baseRevision: session.revision, trigger })
+    } else {
+      installNewProject(session.revision)
+    }
+  }
+
+  function installNewProject(baseRevision: symbol) {
+    const result = startNewProject(session, baseRevision, newId(), autosave)
+    if (!result.ok) {
+      setIssues(result.issues)
+      return
+    }
+    setImportRead(null)
+    installSession(result.value, 'Projeto criado.')
+  }
+
+  function installSession(update: SessionUpdate, message: string) {
+    const { song } = update.session.current
+    setSessionUpdate(update)
     setMetadata(metadataFields(song))
     setFormula(formulaFields(song))
+    draftTrigger.current = null
     setDraft(null)
     setReviewText('')
     setSelectedChordId(null)
     resetQuickEntry()
     setIssues([])
-    setStatus('Projeto aberto.')
+    setImportIssues([])
+    setStatus(message)
   }
 
   function exportCurrentProject() {
@@ -380,6 +415,8 @@ export function App(): ReactElement {
       if (confirmation.trigger?.isConnected) confirmation.trigger.focus()
     } else if (confirmation.kind === 'import') {
       installImport(confirmation.prepared, true)
+    } else if (confirmation.kind === 'new-project') {
+      installNewProject(confirmation.baseRevision)
     } else if (applyChange(confirmation.change, true)) {
       confirmation.onDone?.()
     }
@@ -399,6 +436,9 @@ export function App(): ReactElement {
         <span className="studio-mark" aria-hidden="true"><span /><span /><span /></span>
         <h1>Music Map Studio</h1>
         <div className="form-actions project-actions" role="group" aria-label="Arquivos do projeto">
+          <button className="quiet-button" type="button" ref={newProjectButton}
+            onMouseDown={event => event.preventDefault()}
+            onClick={event => requestNewProject(event.currentTarget)}>Novo projeto</button>
           <button className="quiet-button" type="button" ref={openProjectButton} disabled={importRead !== null}
             onClick={() => projectFile.current?.click()}>Abrir JSON</button>
           <button className="quiet-button" type="button" onClick={exportCurrentProject}>Exportar JSON</button>
@@ -430,8 +470,9 @@ export function App(): ReactElement {
           saveMetadata()
         }}
         onBlur={event => {
-          // O diálogo pode receber o foco enquanto o músico mantém alterações pendentes neste formulário.
-          if (confirmation?.kind !== 'import' && !event.currentTarget.contains(event.relatedTarget)) saveMetadata()
+          // A troca de projeto pode receber o foco enquanto há dados por aplicar.
+          if ((confirmation === null || confirmation.kind === 'edit') && event.relatedTarget !== newProjectButton.current
+            && !event.currentTarget.contains(event.relatedTarget)) saveMetadata()
         }}
       >
         <label className="metadata-title">
@@ -546,10 +587,11 @@ export function App(): ReactElement {
           ref={confirmationDialog}
           onCancel={event => { event.preventDefault(); closeConfirmation(false) }}
         >
-          {confirmation.kind === 'import' ? <>
-            <h2 id="confirmation-heading">Substituir o projeto?</h2>
-            <p>Substituir o projeto atual pode apagar alterações que ainda não foram exportadas.</p>
+          {confirmation.kind !== 'edit' ? <>
+            <h2 id="confirmation-heading">{confirmation.kind === 'import' ? 'Substituir o projeto?' : 'Criar novo projeto?'}</h2>
+            <p>{confirmation.kind === 'import' ? 'Substituir o projeto atual' : 'Criar um projeto novo'} pode apagar alterações que ainda não foram exportadas.</p>
             <p>O histórico e os rascunhos desta sessão serão descartados.</p>
+            {storageIssue && <p>O salvamento automático pode substituir a cópia local existente.</p>}
           </> : <>
             <h2 id="confirmation-heading">Confirmar alteração do mapa</h2>
             {confirmation.change.losses.length > 0 && <>
@@ -567,10 +609,10 @@ export function App(): ReactElement {
           </>}
           <div className="form-actions">
             <button className="quiet-button" type="button" autoFocus onClick={() => closeConfirmation(false)}>
-              {confirmation.kind === 'import' ? 'Cancelar' : 'Voltar ao rascunho'}
+              {confirmation.kind === 'edit' ? 'Voltar ao rascunho' : 'Cancelar'}
             </button>
             <button className="primary-button" type="button" onClick={() => closeConfirmation(true)}>
-              {confirmation.kind === 'import' ? 'Substituir projeto' : 'Confirmar alteração'}
+              {confirmation.kind === 'edit' ? 'Confirmar alteração' : confirmation.kind === 'import' ? 'Substituir projeto' : 'Criar projeto'}
             </button>
           </div>
         </dialog>

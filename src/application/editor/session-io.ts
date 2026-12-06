@@ -38,7 +38,10 @@ export function restoreSession(fallback: Project, store: Autosave): SessionUpdat
   return { session: createSession(saved.value ?? fallback) }
 }
 
-function hasProjectContent({ song, printSettings }: Project): boolean {
+export function requiresReplacementConfirmation({ current, undo, redo }: Session): boolean {
+  if (undo.length > 0 || redo.length > 0) return true
+
+  const { song, printSettings } = current
   const { sections, title, artist, key, timeSignature } = song
   if (sections.length > 0 || title.trim() || artist?.trim() || key?.trim()) return true
 
@@ -58,7 +61,7 @@ export function prepareImport(session: Session, text: string, codec: ProjectCode
   const prepared = Object.freeze({
     project: imported.current,
     baseRevision: session.revision,
-    requiresConfirmation: hasProjectContent(session.current),
+    requiresConfirmation: requiresReplacementConfirmation(session),
   })
   preparedSessions.set(prepared, imported)
   return { ok: true, value: prepared }
@@ -103,6 +106,18 @@ export function acceptImport(
     }
   }
   return { ok: true, value: saveSession(imported, store) }
+}
+
+export function startNewProject(
+  session: Session, baseRevision: symbol, songId: string, store: Autosave,
+): Result<SessionUpdate> {
+  if (baseRevision !== session.revision) {
+    return {
+      ok: false,
+      issues: [{ code: 'stale-revision', message: 'O projeto mudou. Escolha Novo projeto novamente para continuar.' }],
+    }
+  }
+  return { ok: true, value: saveSession(createSession(createProject(songId)), store) }
 }
 
 export function applyAndSave(

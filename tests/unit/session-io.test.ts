@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createProject } from '../../src/application/document/project'
 import { createSession, prepareCandidate, type Session } from '../../src/application/editor/revisions'
 import {
-  acceptImport, applyAndSave, prepareImport, restoreSession, travelAndSave, type Autosave,
+  acceptImport, applyAndSave, prepareImport, restoreSession, startNewProject, travelAndSave, type Autosave,
 } from '../../src/application/editor/session-io'
 import type { Result } from '../../src/domain/music/diagnostics'
 import { createLocalAutosave } from '../../src/infrastructure/persistence/local-autosave'
@@ -252,5 +252,21 @@ describe('salvamento de alterações', () => {
     expect(imported.session).toMatchObject({ current: importedProject, undo: [], redo: [] })
     expect(imported.storageIssue).toMatchObject({ code: 'autosave-write-failed' })
     expect(value(decodeProject(encodeProject(imported.session.current)))).toEqual(importedProject)
+  })
+})
+
+describe('novo projeto', () => {
+  it('rejeita uma confirmação preparada em revisão anterior sem tocar na cópia local', () => {
+    const { store, entries, writes } = memoryAutosave(encodeProject(currentProject))
+    const before = createSession(currentProject)
+    const edited = value(applyAndSave(before, prepareTitle(before, 'Editado'), false, store)).session
+    const changed = travelAndSave(edited, 'undo', store).session
+    const writesBeforeNewProject = writes.length
+
+    expect(startNewProject(changed, before.revision, 'nova-musica', store)).toMatchObject({
+      ok: false, issues: [{ code: 'stale-revision' }],
+    })
+    expect(writes).toHaveLength(writesBeforeNewProject)
+    expect(value(decodeProject(entries.get(storageKey)!))).toEqual(currentProject)
   })
 })

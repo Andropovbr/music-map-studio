@@ -242,11 +242,186 @@ async function delayProjectRead(page: Page) {
     const readText = File.prototype.text
     File.prototype.text = async function () {
       await new Promise<void>(resolve => window.addEventListener('finish-project-read', () => resolve(), { once: true }))
-      return readText.call(this)
+      try {
+        return await readText.call(this)
+      } finally {
+        window.dispatchEvent(new Event('project-read-finished'))
+      }
     }
   })
-  return () => page.evaluate(() => window.dispatchEvent(new Event('finish-project-read')))
+  return () => page.evaluate(() => new Promise<void>(resolve => {
+    window.addEventListener('project-read-finished', () => resolve(), { once: true })
+    window.dispatchEvent(new Event('finish-project-read'))
+  }))
 }
+
+test('cancela novo projeto sem perder a sessão recuperada e cria nova música ao confirmar', async ({ page, context }) => {
+  await page.goto('/')
+  await openProject(page, JSON.stringify(importedProject))
+  const title = page.getByRole('textbox', { name: 'Título' })
+  await expect(title).toHaveValue(importedProject.song.title)
+  await page.reload()
+  await expect(title).toHaveValue(importedProject.song.title)
+  await addMap(page, '[Intro]\nA |')
+  await addMap(page, '[Verso]\nD |')
+  await historyButton(page, 'Desfazer').click()
+  const before = await exportProject(page)
+  const { origins } = await context.storageState()
+  const draft = page.getByRole('textbox', { name: 'Notação dos acordes' })
+  await draft.fill('[Rascunho]\nF@1/3')
+  await page.getByRole('button', { name: 'Dm', exact: true }).click()
+  const annotation = page.getByRole('textbox', { name: 'Anotação do acorde' })
+  await annotation.fill('Entrada do teclado')
+  const newProject = page.getByRole('button', { name: 'Novo projeto', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+
+  await newProject.click({ timeout: 5_000 })
+  await expect(dialog).toContainText('alterações que ainda não foram exportadas')
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(newProject).toBeFocused()
+  await expect(draft).toHaveValue('[Rascunho]\nF@1/3')
+  await expect(annotation).toHaveValue('Entrada do teclado')
+  await expect(historyButton(page, 'Desfazer')).toBeEnabled()
+  await expect(historyButton(page, 'Refazer')).toBeEnabled()
+  expect(await exportProject(page)).toEqual(before)
+  expect((await context.storageState()).origins).toEqual(origins)
+
+  await newProject.click()
+  await dialog.getByRole('button', { name: 'Criar projeto' }).click()
+  await expect(draft).toBeEmpty()
+  await expect(annotation).toHaveCount(0)
+  await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+  await expect(historyButton(page, 'Refazer')).toBeDisabled()
+  const created = await exportProject(page)
+  expect(created.song.id).not.toBe(before.song.id)
+  expect(created.song).toMatchObject({ title: '', sections: [], timeSignature: { numerator: 4, denominator: 4 } })
+  expect(created.printSettings.orientation).toBe('portrait')
+  await page.reload()
+  expect(await exportProject(page)).toEqual(created)
+})
+
+test('preserva dados da música e fórmula ainda não aplicados ao cancelar novo projeto', async ({ page, context }) => {
+  await page.goto('/')
+  const { origins } = await context.storageState()
+  const title = page.getByRole('textbox', { name: 'Título' })
+  const numerator = page.getByRole('spinbutton', { name: 'Numerador' })
+  await numerator.fill('7')
+  await title.fill('Título pendente')
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click({ timeout: 5_000 })
+  const dialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+
+  await expect(title).toHaveValue('Título pendente')
+  await expect(numerator).toHaveValue('7')
+  await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+  expect((await exportProject(page)).song.title).toBe('')
+  expect((await context.storageState()).origins).toEqual(origins)
+})
+
+test('descarta uma leitura de importação pendente ao confirmar novo projeto', async ({ page }) => {
+  const finishRead = await delayProjectRead(page)
+  await page.goto('/')
+  await addMap(page, '[Intro]\nA |')
+  await openProject(page, JSON.stringify(importedProject))
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click({ timeout: 5_000 })
+  const dialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+  await dialog.getByRole('button', { name: 'Criar projeto' }).click()
+  await expect(page.getByRole('button', { name: 'Abrir JSON' })).toBeEnabled()
+  await finishRead()
+
+  expect((await exportProject(page)).song).toMatchObject({ title: '', sections: [] })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('pede confirmação da importação pendente se só há histórico de Refazer', async ({ page, context }) => {
+  const finishRead = await delayProjectRead(page)
+  await page.goto('/')
+  await addMap(page, '[Intro]\nA |')
+  await historyButton(page, 'Desfazer').click()
+  await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+  await expect(historyButton(page, 'Refazer')).toBeEnabled()
+  const { origins } = await context.storageState()
+
+  await openProject(page, JSON.stringify(importedProject))
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click()
+  const newProjectDialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+  await expect(newProjectDialog).toBeVisible()
+  await finishRead()
+  await newProjectDialog.getByRole('button', { name: 'Cancelar' }).click()
+
+  const importDialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+  await importDialog.getByRole('button', { name: 'Cancelar' }).click({ timeout: 5_000 })
+  expect((await context.storageState()).origins).toEqual(origins)
+  await historyButton(page, 'Refazer').click()
+  await expect(page.getByRole('region', { name: 'Intro' })).toBeVisible()
+})
+
+test('pede confirmação antes de substituir a cópia local que falhou ao recuperar', async ({ page, context }) => {
+  await page.goto('/')
+  await openProject(page, JSON.stringify(importedProject))
+  await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue(importedProject.song.title)
+  const { origins } = await context.storageState()
+  await page.addInitScript(() => {
+    Object.defineProperty(Storage.prototype, 'getItem', {
+      value: () => { throw new DOMException('Cópia local indisponível para leitura', 'SecurityError') },
+    })
+  })
+  await page.reload()
+  await expect(page.getByRole('status').filter({ hasText: 'Salvamento automático' })).toBeVisible()
+  const newProject = page.getByRole('button', { name: 'Novo projeto', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+
+  await newProject.click()
+  await expect(dialog).toContainText('cópia local', { timeout: 5_000 })
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  expect((await context.storageState()).origins).toEqual(origins)
+
+  await newProject.click()
+  await dialog.getByRole('button', { name: 'Criar projeto' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Salvamento automático' })).toHaveCount(0)
+  expect((await context.storageState()).origins).not.toEqual(origins)
+})
+
+test('avisa sobre a cópia local incompatível ao cancelar Novo projeto durante uma importação', async ({ page, context }) => {
+  const finishRead = await delayProjectRead(page)
+  await page.addInitScript(text => window.localStorage.setItem('music-map-studio.project.v1', text),
+    JSON.stringify({ ...importedProject, schemaVersion: 2 }))
+  await page.goto('/')
+  const warning = page.getByRole('status').filter({ hasText: 'Salvamento automático' })
+  await expect(warning).toContainText('versão 2 do projeto não é compatível')
+  const { origins } = await context.storageState()
+
+  await openProject(page, JSON.stringify(importedProject))
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click()
+  const newProjectDialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+  await expect(newProjectDialog).toBeVisible()
+  await finishRead()
+  await newProjectDialog.getByRole('button', { name: 'Cancelar' }).click()
+
+  const importDialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+  await expect(importDialog).toContainText('cópia local', { timeout: 5_000 })
+  await importDialog.getByRole('button', { name: 'Cancelar' }).click()
+  expect((await context.storageState()).origins).toEqual(origins)
+  await expect(warning).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Título' })).toBeEmpty()
+})
+
+test('cria projeto vazio e exportável se o salvamento automático falhar', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Storage.prototype, 'setItem', {
+      value: () => { throw new DOMException('Storage indisponível', 'SecurityError') },
+    })
+  })
+  await page.goto('/')
+  const before = await exportProject(page)
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click({ timeout: 5_000 })
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Salvamento automático' })).toBeVisible()
+  const created = await exportProject(page)
+  expect(created.song.id).not.toBe(before.song.id)
+  expect(created.song).toMatchObject({ title: '', sections: [], timeSignature: { numerator: 4, denominator: 4 } })
+})
 
 test('preserva_titulo_pendente_e_aceita_importacao_apos_leitura_atrasada', async ({ page }) => {
   const finishRead = await delayProjectRead(page)
