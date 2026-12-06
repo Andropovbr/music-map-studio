@@ -1,0 +1,87 @@
+import { useId, type CSSProperties, type ReactElement } from 'react'
+import type { Project } from '../../application/document/project'
+import { formatDuration } from '../../domain/music/duration'
+import type { Measure } from '../../domain/music/song'
+import type { ChordAppearance } from '../../domain/presentation/presentation'
+import './print.css'
+
+const paperDimensions = {
+  portrait: { width: '210mm', height: '297mm' },
+  landscape: { width: '297mm', height: '210mm' },
+}
+
+const pageMargins = { normal: '15mm', narrow: '8mm' }
+
+function appearanceStyle(appearance: ChordAppearance | undefined, monochrome: boolean): CSSProperties {
+  const colorHighlight = monochrome && appearance?.color && !appearance.underline
+  return {
+    color: monochrome ? undefined : appearance?.color,
+    fontWeight: appearance?.bold || colorHighlight ? 700 : appearance?.bold === false ? 400 : undefined,
+    textDecorationLine: appearance?.underline ? 'underline' : undefined,
+  }
+}
+
+function PrintMeasure({ measure, index, project }: { measure: Measure; index: number; project: Project }): ReactElement {
+  const { colorMode, showDurations } = project.printSettings
+  return (
+    <div className="print-measure" role="group" aria-label={`Compasso ${index + 1}`}>
+      {measure.events.map(event => event.kind === 'repeat' ? (
+        <span className="print-chord-symbol" key={event.id} role="img" aria-label="Repetição do compasso anterior">%</span>
+      ) : (
+        <div className="print-chord" key={event.id}>
+          <span className="print-chord-symbol" style={appearanceStyle(project.presentation.chords[event.id], colorMode === 'monochrome')}>
+            {event.symbol}
+          </span>
+          {showDurations && event.duration && <span className="print-duration">{formatDuration(event.duration)} u</span>}
+          {event.annotation && <p className="print-annotation">{event.annotation}</p>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function PrintMap({ project }: { project: Project }): ReactElement {
+  const idPrefix = useId()
+  const { song, presentation, printSettings } = project
+  const { paper, orientation, margins, chordFontPt, sectionFontPt, annotationFontPt, colorMode } = printSettings
+  const dimensions = paperDimensions[orientation]
+  const margin = pageMargins[margins]
+  const sheetStyle = {
+    '--print-width': dimensions.width,
+    '--print-height': dimensions.height,
+    '--print-margin': margin,
+    '--print-chord-font': `${chordFontPt}pt`,
+    '--print-section-font': `${sectionFontPt}pt`,
+    '--print-annotation-font': `${annotationFontPt}pt`,
+  } as CSSProperties
+
+  return (
+    <>
+      <style media="print">{`@page { size: ${paper} ${orientation}; margin: ${margin}; }`}</style>
+      <article className="print-map" aria-label="Mapa para impressão" data-color-mode={colorMode} style={sheetStyle}>
+        <header className="print-song-header">
+          <h2>{song.title.trim() === '' ? 'Sem título' : song.title}</h2>
+          <p>{[song.artist, song.key && `Tom ${song.key}`, `${song.timeSignature.numerator}/${song.timeSignature.denominator}`].filter(Boolean).join(' · ')}</p>
+        </header>
+        {song.sections.map((section, index) => {
+          const headingId = `${idPrefix}-${index}`
+          const [firstMeasure, ...remainingMeasures] = section.measures
+          return (
+            <section className="print-section" key={section.id} aria-labelledby={headingId}>
+              <div className="print-section-start">
+                <h3 id={headingId} style={appearanceStyle(presentation.sections[section.id], colorMode === 'monochrome')}>
+                  {section.name.trim() === '' ? 'Seção sem nome' : section.name}
+                </h3>
+                {section.annotation && <p className="print-annotation">{section.annotation}</p>}
+                {firstMeasure && <PrintMeasure measure={firstMeasure} index={0} project={project} />}
+              </div>
+              {remainingMeasures.map((measure, measureIndex) => (
+                <PrintMeasure key={measure.id} measure={measure} index={measureIndex + 1} project={project} />
+              ))}
+            </section>
+          )
+        })}
+      </article>
+    </>
+  )
+}

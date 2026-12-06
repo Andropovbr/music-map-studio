@@ -8,8 +8,9 @@ import type { Diagnostic } from './domain/music/diagnostics'
 import { formatDuration } from './domain/music/duration'
 import type { EffectiveChord } from './domain/music/repeats'
 import type { ChordEvent, Section } from './domain/music/song'
-import type { ChordAppearance } from './domain/presentation/presentation'
+import type { ChordAppearance, PrintSettings } from './domain/presentation/presentation'
 import { ChordInspector } from './features/chord-inspector/ChordInspector'
+import { PrintPreview } from './features/print-preview/PrintPreview'
 import { QuickEntry } from './features/song-editor/QuickEntry'
 import { SectionDraft, type MeasureTransfer } from './features/song-editor/SectionDraft'
 import { SongMap } from './features/song-editor/SongMap'
@@ -94,6 +95,7 @@ export function App(): ReactElement {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [reviewText, setReviewText] = useState('')
   const [selectedChordId, setSelectedChordId] = useState<string | null>(null)
+  const [showPrintPreview, setShowPrintPreview] = useState(false)
   const issueMessage = useRef<HTMLDivElement>(null)
   const importIssueMessage = useRef<HTMLDivElement>(null)
   const openProjectButton = useRef<HTMLButtonElement>(null)
@@ -102,6 +104,8 @@ export function App(): ReactElement {
   const draftInstance = useRef(0)
   const draftTrigger = useRef<HTMLElement | null>(null)
   const selectedChordButton = useRef<HTMLButtonElement>(null)
+  const printPreviewButton = useRef<HTMLButtonElement>(null)
+  const returnFromPrintPreview = useRef(false)
   const current = session.current
   const selectedSection = current.song.sections.find(section => section.measures.some(measure =>
     measure.events.some(event => event.kind === 'chord' && event.id === selectedChordId),
@@ -127,6 +131,13 @@ export function App(): ReactElement {
   useEffect(() => {
     if (confirmation !== null) confirmationDialog.current?.showModal()
   }, [confirmation])
+
+  useEffect(() => {
+    if (!showPrintPreview && returnFromPrintPreview.current) {
+      returnFromPrintPreview.current = false
+      printPreviewButton.current?.focus()
+    }
+  }, [showPrintPreview])
 
   const finishImportRead = useEffectEvent((text: string) => {
     setImportRead(null)
@@ -192,14 +203,14 @@ export function App(): ReactElement {
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
-  function applyChange(change: PreparedChange, confirmed: boolean): boolean {
+  function applyChange(change: PreparedChange, confirmed: boolean) {
     const result = applyAndSave(session, change, confirmed, autosave)
     if (!result.ok) {
       setIssues(result.issues)
-      return false
+      return null
     }
     setSessionUpdate(result.value)
-    return true
+    return result.value.session
   }
 
   function processPreparation(prepared: Preparation, onDone?: () => void, trigger?: HTMLElement | null) {
@@ -235,6 +246,20 @@ export function App(): ReactElement {
 
   function editProject(edit: ProjectEdit, onDone?: () => void, trigger?: HTMLElement) {
     processPreparation(prepareEdit(edit), onDone, trigger)
+  }
+
+  function savePrintSettings(settings: PrintSettings) {
+    const prepared = prepareEdit({ kind: 'print', settings })
+    if (prepared.kind === 'invalid') setIssues(prepared.issues)
+    if (prepared.kind !== 'prepared') return
+
+    const next = applyChange(prepared.change, false)
+    if (next) {
+      // O ajuste mantém a música e só pode avançar a revisão de um rascunho ainda atual.
+      setDraft(openDraft => openDraft?.revision === prepared.change.baseRevision
+        ? { ...openDraft, revision: next.revision }
+        : openDraft)
+    }
   }
 
   function saveMetadata() {
@@ -360,8 +385,16 @@ export function App(): ReactElement {
     }
   }
 
-  return (
-    <main className="studio">
+  const storageFeedback = (
+    <div className="studio-storage-feedback" role="status">
+      {storageIssue && <p className="storage-warning">
+        <strong>Salvamento automático.</strong> {storageIssue.message} Exporte o JSON para guardar o projeto atual.
+      </p>}
+    </div>
+  )
+
+  const editor = (
+    <main className="studio studio-editor" hidden={showPrintPreview}>
       <header className="studio-header">
         <span className="studio-mark" aria-hidden="true"><span /><span /><span /></span>
         <h1>Music Map Studio</h1>
@@ -369,6 +402,10 @@ export function App(): ReactElement {
           <button className="quiet-button" type="button" ref={openProjectButton} disabled={importRead !== null}
             onClick={() => projectFile.current?.click()}>Abrir JSON</button>
           <button className="quiet-button" type="button" onClick={exportCurrentProject}>Exportar JSON</button>
+          <button className="quiet-button" type="button" ref={printPreviewButton} disabled={importRead !== null || confirmation !== null}
+            onClick={() => setShowPrintPreview(true)}>
+            Prévia de impressão
+          </button>
           <input type="file" accept=".json,application/json" hidden ref={projectFile} onChange={event => {
             const file = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
@@ -377,11 +414,7 @@ export function App(): ReactElement {
         </div>
       </header>
 
-      <div role="status">
-        {storageIssue && <p className="storage-warning">
-          <strong>Salvamento automático.</strong> {storageIssue.message} Exporte o JSON para guardar o projeto atual.
-        </p>}
-      </div>
+      {!showPrintPreview && storageFeedback}
       {importIssues.length > 0 && <div className="entry-error project-feedback" role="alert" ref={importIssueMessage} tabIndex={-1}>
         <p>Não foi possível abrir o projeto</p>
         <ul>{importIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>
@@ -543,5 +576,23 @@ export function App(): ReactElement {
         </dialog>
       )}
     </main>
+  )
+
+  return (
+    <>
+      {editor}
+      <div className="studio print-view" data-open={showPrintPreview}>
+        {showPrintPreview && <>
+          <nav className="print-navigation" aria-label="Editor">
+            <button className="quiet-button" type="button" autoFocus onClick={() => {
+              returnFromPrintPreview.current = true
+              setShowPrintPreview(false)
+            }}>Voltar ao editor</button>
+          </nav>
+          {storageFeedback}
+        </>}
+        <PrintPreview project={current} onSettingsChange={savePrintSettings} />
+      </div>
+    </>
   )
 }

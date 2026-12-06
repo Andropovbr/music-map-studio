@@ -1,0 +1,183 @@
+.print-map {
+  color-scheme: light;
+  background: white;
+  color: #202722;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.print-map[data-color-mode='monochrome'] {
+  color: black;
+}
+
+.print-song-header {
+  padding-block-end: 3mm;
+  margin-block-end: 5mm;
+  border-block-end: .35mm solid currentColor;
+  break-inside: avoid;
+  break-after: avoid;
+}
+
+.print-song-header h2 {
+  font-family: Georgia, serif;
+  font-size: 24pt;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.print-song-header p {
+  margin-block-start: 1mm;
+  font-size: 11pt;
+}
+
+.print-section + .print-section {
+  margin-block-start: 4mm;
+}
+
+.print-section-start {
+  break-inside: avoid;
+}
+
+.print-section h3 {
+  font-size: var(--print-section-font);
+  font-weight: 650;
+  white-space: pre-wrap;
+  break-after: avoid;
+}
+
+.print-measure {
+  display: inline-block;
+  vertical-align: top;
+  min-inline-size: 18mm;
+  max-inline-size: 100%;
+  margin-block-start: 2mm;
+  margin-inline-end: 1mm;
+  padding: 1mm 2mm;
+  border-inline-start: .3mm solid #858585;
+  break-inside: avoid;
+}
+
+/* Permite ao navegador fragmentar um primeiro compasso maior que a área da folha. */
+.print-section-start .print-measure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  inline-size: fit-content;
+}
+
+.print-chord {
+  display: inline-block;
+  vertical-align: top;
+  min-inline-size: 12mm;
+  max-inline-size: min(55mm, 100%);
+  padding-inline-end: 3mm;
+}
+
+.print-chord-symbol {
+  display: block;
+  font-size: var(--print-chord-font);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.print-duration, .print-annotation {
+  font-size: var(--print-annotation-font);
+}
+
+.print-duration {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-annotation {
+  white-space: pre-wrap;
+}
+
+@media screen {
+  .print-view[data-open='false'] {
+    display: none;
+  }
+
+  .print-controls {
+    padding: 1rem;
+    margin-block: 1rem;
+    border: 1px solid var(--line);
+    border-radius: .65rem;
+    background: var(--surface);
+  }
+
+  .print-controls header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .print-settings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .7rem 1rem;
+    margin-block-start: .9rem;
+  }
+
+  .print-settings label {
+    display: grid;
+    gap: .3rem;
+    color: var(--muted);
+    font-size: .86rem;
+  }
+
+  .print-settings select, .print-settings input[type='number'] {
+    min-inline-size: 0;
+    padding: .45rem .55rem;
+    border: 1px solid var(--line);
+    border-radius: .35rem;
+    background: var(--field);
+    color: inherit;
+  }
+
+  .print-settings input[aria-invalid='true'] {
+    border-color: #e9a292;
+  }
+
+  .print-settings .print-durations-setting {
+    display: flex;
+    align-items: center;
+    min-block-size: 2rem;
+  }
+
+  .print-sheet {
+    overflow-x: auto;
+  }
+
+  .print-map {
+    inline-size: var(--print-width);
+    min-block-size: var(--print-height);
+    margin-inline: auto;
+    padding: var(--print-margin);
+  }
+}
+
+@media print {
+  html:root {
+    color-scheme: light;
+    background: white;
+  }
+
+  .studio-editor, .studio-editor dialog, .studio-editor dialog::backdrop,
+  .print-navigation, .print-controls, .studio-storage-feedback {
+    display: none !important;
+  }
+
+  .studio.print-view {
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .print-map {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
