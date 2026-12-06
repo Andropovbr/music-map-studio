@@ -44,7 +44,12 @@ export function validateSong(song: SongDocument): readonly Diagnostic[] {
   }
 
   for (const [sectionIndex, section] of song.sections.entries()) {
-    const sectionLocation = { sectionId: section.id, path: `song.sections[${sectionIndex}]` }
+    const sectionLocation = {
+      sectionId: section.id,
+      sectionName: section.name,
+      sectionNumber: sectionIndex + 1,
+      path: `song.sections[${sectionIndex}]`,
+    }
     checkDuplicateId(section.id, sectionIds, { ...sectionLocation, path: `${sectionLocation.path}.id` })
     if (section.measures.length === 0) {
       issues.push({ code: 'empty-section', message: 'Adicione pelo menos um compasso à seção.', ...sectionLocation })
@@ -54,6 +59,7 @@ export function validateSong(song: SongDocument): readonly Diagnostic[] {
       const measureLocation = {
         ...sectionLocation,
         measureId: measure.id,
+        measureNumber: measureIndex + 1,
         path: `${sectionLocation.path}.measures[${measureIndex}]`,
       }
       checkDuplicateId(measure.id, measureIds, { ...measureLocation, path: `${measureLocation.path}.id` })

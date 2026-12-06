@@ -2,7 +2,10 @@ export type Diagnostic = Readonly<{
   code: string
   message: string
   sectionId?: string
+  sectionName?: string
+  sectionNumber?: number
   measureId?: string
+  measureNumber?: number
   eventId?: string
   path?: string
   line?: number
