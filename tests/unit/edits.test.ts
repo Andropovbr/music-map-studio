@@ -135,6 +135,49 @@ test('identifica duração impossível de representar após mudar o denominador'
   expect(project).toEqual(before)
 })
 
+test('identifica todos os compassos problemáticos quando uma duração convertida fica fora da faixa', () => {
+  const song = makeSong([[
+    [{ symbol: 'C', duration: { numerator: 1, denominator: Number.MAX_SAFE_INTEGER } }],
+    [{ symbol: 'D', duration: { numerator: 4, denominator: 1 } }],
+    [{ symbol: 'E', duration: { numerator: 3, denominator: 1 } }, 'F'],
+    [{ symbol: 'G', duration: { numerator: 2, denominator: 1 } }, 'A'],
+    ['B'],
+    ['%'],
+  ]])
+  const project = freeze(projectWithSong(song))
+  const before = structuredClone(project)
+  const [section] = song.sections
+  const [outOfRange, full, partial] = section.measures
+
+  const result = buildCandidate(project, { kind: 'timeSignature', timeSignature: { numerator: 1, denominator: 2 } })
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: [
+      { code: 'duration-out-of-range', sectionId: section.id, measureId: outOfRange.id, eventId: outOfRange.events[0].id },
+      { code: 'measure-over-capacity', sectionId: section.id, measureId: full.id, measureNumber: 2 },
+      { code: 'measure-over-capacity', sectionId: section.id, measureId: partial.id, measureNumber: 3 },
+    ],
+  })
+  expect(project).toEqual(before)
+})
+
+test('preserva o diagnóstico de faixa quando a soma das durações está no limite exato', () => {
+  const denominator = Number.MAX_SAFE_INTEGER
+  const song = makeSong([[[
+    { symbol: 'C', duration: { numerator: 1, denominator } },
+    { symbol: 'D', duration: { numerator: denominator - 1, denominator } },
+    { symbol: 'E', duration: { numerator: 1, denominator: 1 } },
+  ]]])
+  const [measure] = song.sections[0].measures
+  const project = projectWithSong(song)
+
+  expect(buildCandidate(project, { kind: 'timeSignature', timeSignature: { numerator: 1, denominator: 2 } })).toMatchObject({
+    ok: false,
+    issues: [{ code: 'duration-out-of-range', measureId: measure.id }],
+  })
+})
+
 test('rejeita fórmula inválida e mantém o projeto de origem', () => {
   const project = freeze(projectWithSong(makeSong([[[{ symbol: 'F', duration: { numerator: 1, denominator: 3 } }]]])))
   const before = structuredClone(project)

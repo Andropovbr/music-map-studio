@@ -1,7 +1,7 @@
 import type { Diagnostic, Result } from '../../domain/music/diagnostics'
 import { scaleDuration } from '../../domain/music/duration'
 import type { Section, TimeSignature } from '../../domain/music/song'
-import { validateTimeSignature } from '../../domain/music/validate-song'
+import { validateSong, validateTimeSignature } from '../../domain/music/validate-song'
 import {
   createAppearanceMap,
   pruneAppearance,
@@ -81,6 +81,7 @@ function withTimeSignature(current: Project, signature: TimeSignature): Result<P
   if (previousDenominator === denominator) return { ok: true, value: { ...current, song } }
 
   const issues: Diagnostic[] = []
+  const unconvertedMeasures = new Set<string>()
   song.sections = song.sections.map((section, sectionIndex) => {
     const measures = section.measures.map((measure, measureIndex) => {
       const events = measure.events.map((event, eventIndex) => {
@@ -88,13 +89,15 @@ function withTimeSignature(current: Project, signature: TimeSignature): Result<P
 
         const duration = scaleDuration(event.duration, previousDenominator, denominator)
         if (duration === undefined) {
+          const measurePath = `song.sections[${sectionIndex}].measures[${measureIndex}]`
+          unconvertedMeasures.add(measurePath)
           issues.push({
             code: 'duration-out-of-range',
             message: 'A duração convertida não pode ser representada como uma fração de inteiros seguros.',
             sectionId: section.id,
             measureId: measure.id,
             eventId: event.id,
-            path: `song.sections[${sectionIndex}].measures[${measureIndex}].events[${eventIndex}].duration`,
+            path: `${measurePath}.events[${eventIndex}].duration`,
           })
           return event
         }
@@ -105,7 +108,13 @@ function withTimeSignature(current: Project, signature: TimeSignature): Result<P
     return measures.every((measure, index) => measure === section.measures[index]) ? section : { ...section, measures }
   })
 
-  if (issues.length > 0) return { ok: false, issues }
+  if (issues.length > 0) {
+    // Compassos com conversão incompleta ainda misturam durações em unidades diferentes.
+    const capacityIssues = validateSong(song).filter(issue =>
+      issue.code === 'measure-over-capacity' && issue.path !== undefined && !unconvertedMeasures.has(issue.path),
+    )
+    return { ok: false, issues: [...issues, ...capacityIssues] }
+  }
   return { ok: true, value: { ...current, song } }
 }
 
