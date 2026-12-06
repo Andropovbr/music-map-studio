@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react'
 import { createProject, type Project } from './application/document/project'
 import { buildCandidate, type ProjectEdit } from './application/editor/edits'
-import { applyPrepared, createSession, prepareCandidate, redo, undo, type Preparation, type PreparedChange, type ReplacementLoss } from './application/editor/revisions'
+import { prepareCandidate, type Preparation, type PreparedChange, type ReplacementLoss } from './application/editor/revisions'
+import { acceptImport, applyAndSave, prepareImport, restoreSession, travelAndSave, type PreparedImport } from './application/editor/session-io'
 import { prepareTextEdit, sectionToEditText } from './application/editor/text-edit'
 import type { Diagnostic } from './domain/music/diagnostics'
 import { formatDuration } from './domain/music/duration'
@@ -12,15 +13,37 @@ import { ChordInspector } from './features/chord-inspector/ChordInspector'
 import { QuickEntry } from './features/song-editor/QuickEntry'
 import { SectionDraft, type MeasureTransfer } from './features/song-editor/SectionDraft'
 import { SongMap } from './features/song-editor/SongMap'
+import { createLocalAutosave } from './infrastructure/persistence/local-autosave'
+import { decodeProject, encodeProject } from './infrastructure/persistence/project-json'
 
 type Draft =
   | { kind: 'section'; section: Section; isNew: boolean; revision: symbol; instance: number }
   | { kind: 'text'; sectionId: string; revision: symbol }
 
-type Confirmation = { change: PreparedChange; onDone?: () => void; trigger: HTMLElement | null }
+type Confirmation = { trigger: HTMLElement | null } & (
+  | { kind: 'edit'; change: PreparedChange; onDone?: () => void }
+  | { kind: 'import'; prepared: PreparedImport }
+)
+
+type ImportRead = { kind: 'reading' } | { kind: 'ready'; text: string }
+
+const projectCodec = { decode: decodeProject, encode: encodeProject }
+const autosave = createLocalAutosave(() => window.localStorage, projectCodec)
 
 function newId(): string {
   return crypto.randomUUID()
+}
+
+function metadataFields({ title, artist, key }: Project['song']) {
+  return { title, artist: artist ?? '', key: key ?? '' }
+}
+
+function editedOptionalMetadata(value: string, confirmed: string | undefined): string | undefined {
+  return value === confirmed || value.trim() !== '' ? value : undefined
+}
+
+function formulaFields({ timeSignature }: Project['song']) {
+  return { numerator: String(timeSignature.numerator), denominator: String(timeSignature.denominator) }
 }
 
 function sectionLocation(project: Project, sectionId?: string, measureId?: string) {
@@ -30,9 +53,11 @@ function sectionLocation(project: Project, sectionId?: string, measureId?: strin
   return { section, sectionIndex, measureIndex, measure: section?.measures[measureIndex] }
 }
 
-function issueLocation(issue: Diagnostic, project: Project): string {
+function issueLocation(issue: Diagnostic, project?: Project): string {
   if (issue.line !== undefined) return `Linha ${issue.line}, coluna ${issue.column ?? 1} · `
-  const { section, sectionIndex, measureIndex } = sectionLocation(project, issue.sectionId, issue.measureId)
+  const { section, sectionIndex = -1, measureIndex = -1 } = project
+    ? sectionLocation(project, issue.sectionId, issue.measureId)
+    : {}
   const sectionNumber = issue.sectionNumber ?? sectionIndex + 1
   if (sectionNumber === 0) return ''
 
@@ -56,20 +81,23 @@ function repeatContent(chords: readonly EffectiveChord[]): string {
 }
 
 export function App(): ReactElement {
-  const [session, setSession] = useState(() => createSession(createProject(newId())))
-  const [metadata, setMetadata] = useState({ title: '', artist: '', key: '' })
-  const [formula, setFormula] = useState(() => ({
-    numerator: String(session.current.song.timeSignature.numerator),
-    denominator: String(session.current.song.timeSignature.denominator),
-  }))
+  const [{ session, storageIssue }, setSessionUpdate] = useState(() => restoreSession(createProject(newId()), autosave))
+  const [metadata, setMetadata] = useState(() => metadataFields(session.current.song))
+  const [formula, setFormula] = useState(() => formulaFields(session.current.song))
   const [entryVersion, setEntryVersion] = useState(0)
+  const [hasQuickDraft, setHasQuickDraft] = useState(false)
   const [issues, setIssues] = useState<readonly Diagnostic[]>([])
   const [status, setStatus] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  const [importRead, setImportRead] = useState<ImportRead | null>(null)
+  const [importIssues, setImportIssues] = useState<readonly Diagnostic[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [reviewText, setReviewText] = useState('')
   const [selectedChordId, setSelectedChordId] = useState<string | null>(null)
   const issueMessage = useRef<HTMLDivElement>(null)
+  const importIssueMessage = useRef<HTMLDivElement>(null)
+  const openProjectButton = useRef<HTMLButtonElement>(null)
+  const projectFile = useRef<HTMLInputElement>(null)
   const confirmationDialog = useRef<HTMLDialogElement>(null)
   const draftInstance = useRef(0)
   const draftTrigger = useRef<HTMLElement | null>(null)
@@ -90,16 +118,87 @@ export function App(): ReactElement {
   }, [issues])
 
   useEffect(() => {
+    const active = document.activeElement
+    if (importIssues.length > 0 && (active === document.body || active === openProjectButton.current)) {
+      importIssueMessage.current?.focus()
+    }
+  }, [importIssues])
+
+  useEffect(() => {
     if (confirmation !== null) confirmationDialog.current?.showModal()
   }, [confirmation])
 
+  const finishImportRead = useEffectEvent((text: string) => {
+    setImportRead(null)
+    const result = prepareImport(session, text, projectCodec)
+    if (!result.ok) {
+      setImportIssues(result.issues)
+      return
+    }
+
+    const savedMetadata = metadataFields(current.song)
+    const savedFormula = formulaFields(current.song)
+    const hasPendingDraft = draft !== null || hasQuickDraft
+      || metadata.title !== savedMetadata.title || metadata.artist !== savedMetadata.artist || metadata.key !== savedMetadata.key
+      || formula.numerator !== savedFormula.numerator || formula.denominator !== savedFormula.denominator
+    if (result.value.requiresConfirmation || hasPendingDraft) {
+      setConfirmation({ kind: 'import', prepared: result.value, trigger: openProjectButton.current })
+    } else {
+      installImport(result.value, false)
+    }
+  })
+
+  useEffect(() => {
+    if (importRead?.kind === 'ready' && confirmation === null) finishImportRead(importRead.text)
+  }, [importRead, confirmation])
+
+  async function readImport(file: File) {
+    setImportIssues([])
+    setImportRead({ kind: 'reading' })
+    try {
+      setImportRead({ kind: 'ready', text: await file.text() })
+    } catch {
+      setImportRead(null)
+      setImportIssues([{ code: 'project-file-read-failed', message: 'Não foi possível ler o arquivo selecionado.' }])
+    }
+  }
+
+  function installImport(prepared: PreparedImport, confirmed: boolean) {
+    const result = acceptImport(session, prepared, confirmed, autosave)
+    if (!result.ok) {
+      setImportIssues(result.issues)
+      return
+    }
+    const { song } = result.value.session.current
+    setSessionUpdate(result.value)
+    setMetadata(metadataFields(song))
+    setFormula(formulaFields(song))
+    setDraft(null)
+    setReviewText('')
+    setSelectedChordId(null)
+    resetQuickEntry()
+    setIssues([])
+    setStatus('Projeto aberto.')
+  }
+
+  function exportCurrentProject() {
+    const url = URL.createObjectURL(new Blob([encodeProject(current)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'music-map-studio.json'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
+
   function applyChange(change: PreparedChange, confirmed: boolean): boolean {
-    const result = applyPrepared(session, change, confirmed)
+    const result = applyAndSave(session, change, confirmed, autosave)
     if (!result.ok) {
       setIssues(result.issues)
       return false
     }
-    setSession(result.value)
+    setSessionUpdate(result.value)
     return true
   }
 
@@ -112,6 +211,7 @@ export function App(): ReactElement {
       onDone?.()
     } else if (prepared.change.losses.length > 0 || prepared.change.repeatImpacts.length > 0) {
       setConfirmation({
+        kind: 'edit',
         change: prepared.change,
         onDone,
         trigger: trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
@@ -142,8 +242,8 @@ export function App(): ReactElement {
     const prepared = prepareEdit({
       kind: 'metadata',
       title,
-      artist: artist.trim() === '' ? undefined : artist,
-      key: key.trim() === '' ? undefined : key,
+      artist: editedOptionalMetadata(artist, current.song.artist),
+      key: editedOptionalMetadata(key, current.song.key),
     })
     if (prepared.kind !== 'unchanged') processPreparation(prepared)
   }
@@ -157,12 +257,12 @@ export function App(): ReactElement {
   }
 
   function travel(direction: 'undo' | 'redo') {
-    const next = direction === 'undo' ? undo(session) : redo(session)
-    if (next === session) return
-    const { title, artist, key, timeSignature } = next.current.song
-    setSession(next)
-    setMetadata({ title, artist: artist ?? '', key: key ?? '' })
-    setFormula({ numerator: String(timeSignature.numerator), denominator: String(timeSignature.denominator) })
+    const update = travelAndSave(session, direction, autosave)
+    if (update.session === session) return
+    const { song } = update.session.current
+    setSessionUpdate(update)
+    setMetadata(metadataFields(song))
+    setFormula(formulaFields(song))
     setDraft(null)
     setIssues([])
     setStatus(direction === 'undo' ? 'Alteração desfeita.' : 'Alteração refeita.')
@@ -233,8 +333,13 @@ export function App(): ReactElement {
     }
   }
 
-  function finishEntry() {
+  function resetQuickEntry() {
     setEntryVersion(version => version + 1)
+    setHasQuickDraft(false)
+  }
+
+  function finishEntry() {
+    resetQuickEntry()
     setStatus('Trecho adicionado ao mapa.')
   }
 
@@ -245,8 +350,14 @@ export function App(): ReactElement {
   function closeConfirmation(accept: boolean) {
     confirmationDialog.current?.close()
     setConfirmation(null)
-    if (accept && confirmation && applyChange(confirmation.change, true)) confirmation.onDone?.()
-    else if (!accept && confirmation?.trigger?.isConnected) confirmation.trigger.focus()
+    if (!confirmation) return
+    if (!accept) {
+      if (confirmation.trigger?.isConnected) confirmation.trigger.focus()
+    } else if (confirmation.kind === 'import') {
+      installImport(confirmation.prepared, true)
+    } else if (applyChange(confirmation.change, true)) {
+      confirmation.onDone?.()
+    }
   }
 
   return (
@@ -254,7 +365,29 @@ export function App(): ReactElement {
       <header className="studio-header">
         <span className="studio-mark" aria-hidden="true"><span /><span /><span /></span>
         <h1>Music Map Studio</h1>
+        <div className="form-actions project-actions" role="group" aria-label="Arquivos do projeto">
+          <button className="quiet-button" type="button" ref={openProjectButton} disabled={importRead !== null}
+            onClick={() => projectFile.current?.click()}>Abrir JSON</button>
+          <button className="quiet-button" type="button" onClick={exportCurrentProject}>Exportar JSON</button>
+          <input type="file" accept=".json,application/json" hidden ref={projectFile} onChange={event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) void readImport(file)
+          }} />
+        </div>
       </header>
+
+      <div role="status">
+        {storageIssue && <p className="storage-warning">
+          <strong>Salvamento automático.</strong> {storageIssue.message} Exporte o JSON para guardar o projeto atual.
+        </p>}
+      </div>
+      {importIssues.length > 0 && <div className="entry-error project-feedback" role="alert" ref={importIssueMessage} tabIndex={-1}>
+        <p>Não foi possível abrir o projeto</p>
+        <ul>{importIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>
+          {issueLocation(issue) || (issue.path ? `${issue.path} · ` : '')}{issue.message}
+        </li>)}</ul>
+      </div>}
 
       <form
         className="metadata"
@@ -264,7 +397,8 @@ export function App(): ReactElement {
           saveMetadata()
         }}
         onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget)) saveMetadata()
+          // O diálogo pode receber o foco enquanto o músico mantém alterações pendentes neste formulário.
+          if (confirmation?.kind !== 'import' && !event.currentTarget.contains(event.relatedTarget)) saveMetadata()
         }}
       >
         <label className="metadata-title">
@@ -349,9 +483,10 @@ export function App(): ReactElement {
               key={entryVersion}
               initialText=""
               focusOnMount={entryVersion > 0}
+              onDraftChange={text => setHasQuickDraft(text !== '')}
               onApply={addFromText}
               onCancel={() => {
-                setEntryVersion(version => version + 1)
+                resetQuickEntry()
                 setIssues([])
                 setStatus('')
               }}
@@ -378,22 +513,32 @@ export function App(): ReactElement {
           ref={confirmationDialog}
           onCancel={event => { event.preventDefault(); closeConfirmation(false) }}
         >
-          <h2 id="confirmation-heading">Confirmar alteração do mapa</h2>
-          {confirmation.change.losses.length > 0 && <>
-            <p>A revisão substituirá ocorrências ambíguas e removerá suas personalizações.</p>
-            <ul>{confirmation.change.losses.map((loss, index) => <li key={index}>{lossMessage(current, loss)}</li>)}</ul>
+          {confirmation.kind === 'import' ? <>
+            <h2 id="confirmation-heading">Substituir o projeto?</h2>
+            <p>Substituir o projeto atual pode apagar alterações que ainda não foram exportadas.</p>
+            <p>O histórico e os rascunhos desta sessão serão descartados.</p>
+          </> : <>
+            <h2 id="confirmation-heading">Confirmar alteração do mapa</h2>
+            {confirmation.change.losses.length > 0 && <>
+              <p>A revisão substituirá ocorrências ambíguas e removerá suas personalizações.</p>
+              <ul>{confirmation.change.losses.map((loss, index) => <li key={index}>{lossMessage(current, loss)}</li>)}</ul>
+            </>}
+            {confirmation.change.repeatImpacts.length > 0 && <ul>
+              {confirmation.change.repeatImpacts.map(impact => {
+                const { section, measureIndex } = sectionLocation(confirmation.change.candidate, impact.sectionId, impact.measureId)
+                return <li key={`${impact.eventId}-${impact.possiblePreviousEventId ?? ''}`}>
+                  Em {section?.name}, compasso {measureIndex + 1}, % repetia {repeatContent(impact.before)} e passará a repetir {repeatContent(impact.after)}.
+                </li>
+              })}
+            </ul>}
           </>}
-          {confirmation.change.repeatImpacts.length > 0 && <ul>
-            {confirmation.change.repeatImpacts.map(impact => {
-              const { section, measureIndex } = sectionLocation(confirmation.change.candidate, impact.sectionId, impact.measureId)
-              return <li key={`${impact.eventId}-${impact.possiblePreviousEventId ?? ''}`}>
-                Em {section?.name}, compasso {measureIndex + 1}, % repetia {repeatContent(impact.before)} e passará a repetir {repeatContent(impact.after)}.
-              </li>
-            })}
-          </ul>}
           <div className="form-actions">
-            <button className="quiet-button" type="button" autoFocus onClick={() => closeConfirmation(false)}>Voltar ao rascunho</button>
-            <button className="primary-button" type="button" onClick={() => closeConfirmation(true)}>Confirmar alteração</button>
+            <button className="quiet-button" type="button" autoFocus onClick={() => closeConfirmation(false)}>
+              {confirmation.kind === 'import' ? 'Cancelar' : 'Voltar ao rascunho'}
+            </button>
+            <button className="primary-button" type="button" onClick={() => closeConfirmation(true)}>
+              {confirmation.kind === 'import' ? 'Substituir projeto' : 'Confirmar alteração'}
+            </button>
           </div>
         </dialog>
       )}

@@ -58,6 +58,26 @@ button:not(:disabled) {
   letter-spacing: -.035em;
 }
 
+.studio-header .project-actions {
+  margin-block-start: 0;
+  margin-inline-start: auto;
+}
+
+.entry-error.project-feedback, .storage-warning {
+  margin-block: 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.storage-warning {
+  padding: .65rem .75rem;
+  border: 1px solid #8b7440;
+  border-radius: .5rem;
+  background: #352e1d;
+  color: #f6e7b6;
+  font-size: .86rem;
+  line-height: 1.5;
+}
+
 .studio-mark {
   display: flex;
   align-items: center;
@@ -607,6 +627,15 @@ dialog li + li {
 }
 
 @media (max-width: 34rem) {
+  .studio-header {
+    flex-wrap: wrap;
+  }
+
+  .studio-header .project-actions {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
   .metadata {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

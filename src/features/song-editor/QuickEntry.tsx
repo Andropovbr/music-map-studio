@@ -3,11 +3,12 @@ import { useId, useState, type ReactElement } from 'react'
 export type QuickEntryProps = {
   initialText: string
   focusOnMount?: boolean
+  onDraftChange?: (text: string) => void
   onApply: (text: string) => void
   onCancel: () => void
 }
 
-export function QuickEntry({ initialText, focusOnMount, onApply, onCancel }: QuickEntryProps): ReactElement {
+export function QuickEntry({ initialText, focusOnMount, onDraftChange, onApply, onCancel }: QuickEntryProps): ReactElement {
   const fieldId = useId()
   const helpId = useId()
   const [text, setText] = useState(initialText)
@@ -23,7 +24,11 @@ export function QuickEntry({ initialText, focusOnMount, onApply, onCancel }: Qui
         aria-describedby={helpId}
         autoFocus={focusOnMount}
         value={text}
-        onChange={event => setText(event.target.value)}
+        onChange={event => {
+          const value = event.target.value
+          setText(value)
+          onDraftChange?.(value)
+        }}
         placeholder={'[Intro]\nA | D | F | % |\n[Verso]\nA@2 D@1/2 F |'}
         spellCheck={false}
       />

@@ -1,0 +1,285 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+import type { Project } from '../../src/application/document/project'
+
+const importedProject: Project = {
+  schemaVersion: 1,
+  song: {
+    id: 'song-imported', title: 'Projeto importado', timeSignature: { numerator: 6, denominator: 8 },
+    sections: [{
+      id: 'section-imported', name: 'Final', measures: [{
+        id: 'measure-imported', events: [{ id: 'chord-imported', kind: 'chord', symbol: 'Dm' }],
+      }],
+    }],
+  },
+  presentation: { chords: {}, sections: {} },
+  printSettings: {
+    paper: 'A4', orientation: 'landscape', margins: 'narrow', chordFontPt: 18,
+    sectionFontPt: 16, annotationFontPt: 10, showDurations: true, colorMode: 'monochrome',
+  },
+}
+
+function historyButton(page: Page, name: 'Desfazer' | 'Refazer') {
+  return page.getByRole('button', { name, exact: true })
+}
+
+async function exportProject(page: Page, saveAs?: string): Promise<Project> {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Exportar JSON' }).click({ timeout: 5_000 }),
+  ])
+  expect(download.suggestedFilename()).toMatch(/\.json$/)
+  if (saveAs) await download.saveAs(saveAs)
+  return JSON.parse(await readFile(await download.path(), 'utf8'))
+}
+
+async function openProject(page: Page, text: string) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Abrir JSON' }).click({ timeout: 5_000 }),
+  ])
+  await chooser.setFiles({ name: 'projeto.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+}
+
+async function addMap(page: Page, notation: string) {
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill(notation)
+  await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+}
+
+test('exporta_recarrega_e_reabre_projeto_personalizado', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const title = page.getByRole('textbox', { name: 'Título' })
+  await title.fill('Meu mapa')
+  await title.press('Enter')
+  await addMap(page, '[Intro]\nF F@1/3 |\n[Verso]\nD |')
+  const intro = page.getByRole('region', { name: 'Intro' })
+  await intro.getByRole('button', { name: 'F', exact: true }).last().click()
+  const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+  await inspector.getByRole('textbox', { name: 'Anotação do acorde' }).fill('Tocar tema do teclado')
+  await inspector.getByRole('textbox', { name: 'Cor', exact: true }).fill('#ff0000')
+  await inspector.getByRole('checkbox', { name: 'Negrito' }).check()
+  await inspector.getByRole('checkbox', { name: 'Sublinhado' }).check()
+  await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
+
+  const exportedFile = testInfo.outputPath('projeto-personalizado.json')
+  const original = await exportProject(page, exportedFile)
+  const originalSection = original.song.sections[0]!
+  const styledChord = originalSection.measures[0]!.events[1]!
+  expect(styledChord).toMatchObject({ symbol: 'F', duration: { numerator: 1, denominator: 3 }, annotation: 'Tocar tema do teclado' })
+  expect(original.presentation.chords[styledChord.id]).toEqual({ color: '#ff0000', bold: true, underline: true })
+
+  await intro.getByText('Opções da seção').click()
+  await intro.getByRole('button', { name: 'Adiar seção' }).click()
+  const moved = await exportProject(page)
+  expect(moved.song.sections).toEqual([...original.song.sections].reverse())
+  expect(moved.presentation).toEqual(original.presentation)
+  await historyButton(page, 'Desfazer').click()
+  expect(await exportProject(page)).toEqual(original)
+  await page.reload()
+  await expect(title).toHaveValue('Meu mapa')
+  await expect(intro.getByText('1/3 u')).toBeVisible()
+  await expect(intro.getByText('Tocar tema do teclado')).toBeVisible()
+  expect(await exportProject(page)).toEqual(original)
+
+  await title.fill('Primeira alteração')
+  await title.press('Enter')
+  await title.fill('Segunda alteração')
+  await title.press('Enter')
+  await historyButton(page, 'Desfazer').click()
+  await expect(historyButton(page, 'Desfazer')).toBeEnabled()
+  await expect(historyButton(page, 'Refazer')).toBeEnabled()
+  await openProject(page, await readFile(exportedFile, 'utf8'))
+  const dialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+  await expect(dialog).toContainText('alterações que ainda não foram exportadas')
+  await dialog.getByRole('button', { name: 'Substituir projeto' }).click()
+  await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+  await expect(historyButton(page, 'Refazer')).toBeDisabled()
+  expect(await exportProject(page)).toEqual(original)
+  await page.reload()
+  expect(await exportProject(page)).toEqual(original)
+})
+
+test('importacao_invalida_ou_cancelada_preserva_versao', async ({ page, context }) => {
+  await page.goto('/')
+  await addMap(page, '[Intro]\nA |')
+  await addMap(page, '[Verso]\nD |')
+  await historyButton(page, 'Desfazer').click()
+  const before = await exportProject(page)
+  const { origins } = await context.storageState()
+  const draft = page.getByRole('textbox', { name: 'Notação dos acordes' })
+  await draft.fill('[Rascunho]\nF')
+
+  await openProject(page, JSON.stringify({ ...importedProject, schemaVersion: 2 }))
+  await expect(page.getByRole('alert')).toContainText('versão 2 do projeto não é compatível')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(draft).toHaveValue('[Rascunho]\nF')
+  expect(await exportProject(page)).toEqual(before)
+  await expect(historyButton(page, 'Desfazer')).toBeEnabled()
+  await expect(historyButton(page, 'Refazer')).toBeEnabled()
+  expect((await context.storageState()).origins).toEqual(origins)
+
+  await openProject(page, JSON.stringify(importedProject))
+  const dialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByRole('button', { name: 'Abrir JSON' })).toBeFocused()
+  await expect(draft).toHaveValue('[Rascunho]\nF')
+  expect(await exportProject(page)).toEqual(before)
+  await expect(historyButton(page, 'Desfazer')).toBeEnabled()
+  await expect(historyButton(page, 'Refazer')).toBeEnabled()
+  expect((await context.storageState()).origins).toEqual(origins)
+
+  await historyButton(page, 'Refazer').click()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Verso' })).toBeVisible()
+})
+
+for (const mode of ['access', 'read', 'write'] as const) {
+  test(`edita_e_exporta_com_storage_indisponivel_${mode}`, async ({ page }) => {
+    await page.addInitScript(failure => {
+      const unavailable = () => { throw new DOMException('Storage indisponível', 'SecurityError') }
+      if (failure === 'access') Object.defineProperty(window, 'localStorage', { get: unavailable })
+      if (failure === 'read') Object.defineProperty(Storage.prototype, 'getItem', { value: unavailable })
+      if (failure !== 'read') Object.defineProperty(Storage.prototype, 'setItem', { value: unavailable })
+    }, mode)
+    await page.goto('/')
+    const warning = page.getByRole('status').filter({ hasText: 'Salvamento automático' })
+    if (mode !== 'write') await expect(warning).toBeVisible()
+    await addMap(page, '[Intro]\nF@1/3 |')
+    const intro = page.getByRole('region', { name: 'Intro' })
+    await expect(intro).toBeVisible()
+    if (mode !== 'read') await expect(warning).toBeVisible()
+    await historyButton(page, 'Desfazer').click()
+    await expect(intro).toHaveCount(0)
+    await historyButton(page, 'Refazer').click()
+    await expect(intro.getByText('1/3 u')).toBeVisible()
+    expect((await exportProject(page)).song.sections[0]?.name).toBe('Intro')
+
+    await openProject(page, JSON.stringify(importedProject))
+    await page.getByRole('dialog').getByRole('button', { name: 'Substituir projeto' }).click()
+    await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Projeto importado')
+    await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+    await expect(historyButton(page, 'Refazer')).toBeDisabled()
+    expect(await exportProject(page)).toEqual(importedProject)
+    if (mode !== 'read') await expect(warning).toBeVisible()
+  })
+}
+
+test('importa_sem_confirmacao_quando_o_projeto_atual_esta_vazio', async ({ page }) => {
+  await page.goto('/')
+  await openProject(page, JSON.stringify(importedProject))
+  await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Projeto importado')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('spinbutton', { name: 'Numerador' })).toHaveValue('6')
+  await expect(page.getByRole('combobox', { name: 'Denominador' })).toHaveValue('8')
+  await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+  expect(await exportProject(page)).toEqual(importedProject)
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Projeto importado')
+})
+
+test('preserva_campos_opcionais_ao_editar_o_titulo_importado', async ({ page }) => {
+  const song = { ...importedProject.song, artist: '', key: ' ' }
+  await page.goto('/')
+  await openProject(page, JSON.stringify({ ...importedProject, song }))
+  const title = page.getByRole('textbox', { name: 'Título' })
+  await expect(title).toHaveValue('Projeto importado')
+  await title.fill('Título revisado')
+  await title.press('Enter')
+  expect((await exportProject(page)).song).toEqual({ ...song, title: 'Título revisado' })
+})
+
+test('confirma_importacao_antes_de_descartar_entrada_rapida_pendente', async ({ page }) => {
+  await page.goto('/')
+  const draft = page.getByRole('textbox', { name: 'Notação dos acordes' })
+  await draft.fill('[Rascunho]\nF@1/3')
+  const dialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+
+  await openProject(page, JSON.stringify(importedProject))
+  await dialog.getByRole('button', { name: 'Cancelar' }).click({ timeout: 5_000 })
+  await expect(draft).toHaveValue('[Rascunho]\nF@1/3')
+  await expect(page.getByRole('region', { name: 'Final' })).toHaveCount(0)
+
+  await openProject(page, JSON.stringify(importedProject))
+  await dialog.getByRole('button', { name: 'Substituir projeto' }).click()
+  await expect(draft).toBeEmpty()
+  await expect(page.getByRole('region', { name: 'Final' })).toBeVisible()
+})
+
+test('preserva_formula_pendente_ao_cancelar_importacao', async ({ page }) => {
+  await page.goto('/')
+  const numerator = page.getByRole('spinbutton', { name: 'Numerador' })
+  await numerator.fill('7')
+
+  await openProject(page, JSON.stringify(importedProject))
+  const dialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+  await dialog.getByRole('button', { name: 'Cancelar' }).click({ timeout: 5_000 })
+  await expect(numerator).toHaveValue('7')
+})
+
+test('localiza_campos_e_compassos_invalidos_no_arquivo_importado', async ({ page }) => {
+  await page.goto('/')
+  const alert = page.getByRole('alert')
+  const song = importedProject.song
+  await openProject(page, JSON.stringify({
+    ...importedProject, song: { ...song, timeSignature: { ...song.timeSignature, numerator: 6.5 } },
+  }))
+  await expect.soft(alert).toContainText('song.timeSignature.numerator')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const section = song.sections[0]!
+  const measure = section.measures[0]!
+  await openProject(page, JSON.stringify({
+    ...importedProject, song: { ...song, sections: [{ ...section, measures: [{
+      ...measure, events: [{ ...measure.events[0], duration: { numerator: 7, denominator: 1 } }],
+    }] }] },
+  }))
+  await expect(alert).toContainText(/Seção 1 \(Final\), compasso 1.*excede a capacidade/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+async function delayProjectRead(page: Page) {
+  await page.addInitScript(() => {
+    const readText = File.prototype.text
+    File.prototype.text = async function () {
+      await new Promise<void>(resolve => window.addEventListener('finish-project-read', () => resolve(), { once: true }))
+      return readText.call(this)
+    }
+  })
+  return () => page.evaluate(() => window.dispatchEvent(new Event('finish-project-read')))
+}
+
+test('preserva_titulo_pendente_e_aceita_importacao_apos_leitura_atrasada', async ({ page }) => {
+  const finishRead = await delayProjectRead(page)
+  await page.goto('/')
+  await addMap(page, '[Intro]\nA |')
+  const title = page.getByRole('textbox', { name: 'Título' })
+  const dialog = page.getByRole('dialog', { name: 'Substituir o projeto?' })
+
+  await openProject(page, JSON.stringify(importedProject))
+  await title.fill('Título pendente durante a leitura')
+  await finishRead()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(title).toHaveValue('Título pendente durante a leitura')
+  expect.soft((await exportProject(page)).song.title).toBe('')
+
+  await openProject(page, JSON.stringify(importedProject))
+  await title.fill('Outra edição durante a leitura')
+  await finishRead()
+  await dialog.getByRole('button', { name: 'Substituir projeto' }).click()
+  await expect(title).toHaveValue('Projeto importado')
+  await expect(historyButton(page, 'Desfazer')).toBeDisabled()
+})
+
+test('arquivo_invalido_nao_interrompe_edicao_durante_leitura_atrasada', async ({ page }) => {
+  const finishRead = await delayProjectRead(page)
+  await page.goto('/')
+  await openProject(page, '{')
+  const title = page.getByRole('textbox', { name: 'Título' })
+  await title.fill('Título pendente durante a leitura')
+  await finishRead()
+
+  await expect(page.getByRole('alert')).toContainText('Não foi possível ler o JSON')
+  await expect.soft(historyButton(page, 'Desfazer')).toBeDisabled()
+  await expect(title).toBeFocused()
+  await expect(title).toHaveValue('Título pendente durante a leitura')
+})
