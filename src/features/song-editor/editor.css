@@ -26,7 +26,7 @@ h1, h2, h3, p {
   margin: 0;
 }
 
-button, input, textarea {
+button, input, select, textarea {
   font: inherit;
 }
 
@@ -103,7 +103,7 @@ button:not(:disabled) {
   padding: 1rem;
 }
 
-.metadata label, .quick-entry label {
+.metadata label, .quick-entry label, .editor-fields label {
   display: grid;
   gap: .4rem;
   color: var(--muted);
@@ -111,7 +111,7 @@ button:not(:disabled) {
   font-weight: 600;
 }
 
-.metadata input, .quick-entry textarea {
+.metadata input, .quick-entry textarea, .editor-fields input:not([type='checkbox']), .editor-fields textarea, .editor-fields select, .formula-form input, .formula-form select {
   min-inline-size: 0;
   inline-size: 100%;
   padding: .65rem .75rem;
@@ -133,6 +133,123 @@ button:not(:disabled) {
   grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr);
   gap: 1rem;
   align-items: start;
+}
+
+.editor-sidebar, .editor-fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: .8rem;
+}
+
+.editor-sidebar > .entry-error {
+  margin-block-start: 0;
+}
+
+.editor-fields {
+  margin-block-start: .85rem;
+}
+
+.editor-fields textarea {
+  resize: vertical;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
+
+.check-actions label {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-block-size: 2rem;
+}
+
+.check-actions input {
+  accent-color: var(--accent);
+}
+
+.studio-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.history-actions {
+  margin-block-start: 0;
+}
+
+.formula-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+
+.formula-form input, .formula-form select {
+  inline-size: 4.25rem;
+  min-block-size: 2.65rem;
+  padding: .45rem .5rem;
+}
+
+.formula-label, .draft-repeat {
+  color: var(--muted);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+.draft-measure {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+
+.draft-measure legend {
+  padding-inline: .35rem;
+  color: var(--accent);
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.draft-chord + .draft-chord {
+  margin-block-start: .65rem;
+}
+
+.compact-actions {
+  gap: .3rem;
+}
+
+.compact-actions .quiet-button {
+  min-block-size: 2rem;
+  min-inline-size: 2rem;
+  padding: .25rem .45rem;
+  font-size: .75rem;
+}
+
+.measure-actions {
+  margin-block-start: .55rem;
+  padding-block-start: .55rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.measure-destination {
+  margin-block-start: .55rem;
+}
+
+.draft-error {
+  margin: .55rem 0;
+  color: #ffe0d0;
+  font-size: .84rem;
+}
+
+.draft-error:is(ul) {
+  padding-inline-start: 1.1rem;
 }
 
 .entry-panel {
@@ -324,11 +441,57 @@ button:disabled {
 }
 
 .map-section h3 {
-  margin-block-end: .55rem;
   font-size: .9rem;
   letter-spacing: .045em;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.map-section-header, .map-section-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .3rem .65rem;
+}
+
+.map-section-header {
+  justify-content: space-between;
+  margin-block-end: .5rem;
+}
+
+.map-section-actions button, .map-section-actions summary {
+  padding: .25rem .4rem;
+  border: 1px solid #c7cdc0;
+  border-radius: .3rem;
+  background: transparent;
+  color: var(--ink);
+  font-size: .72rem;
+}
+
+.map-section-actions button:hover:not(:disabled), .map-section-actions summary:hover {
+  background: #e6ebdd;
+}
+
+.map-section-actions details {
+  position: relative;
+}
+
+.map-section-actions summary {
+  cursor: pointer;
+}
+
+.map-section-menu {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  display: grid;
+  min-inline-size: max-content;
+  gap: .3rem;
+  padding: .4rem;
+  border: 1px solid #c7cdc0;
+  border-radius: .4rem;
+  background: var(--paper);
+  box-shadow: 0 .2rem .5rem #24342b24;
 }
 
 .measures {
@@ -366,11 +529,19 @@ button.chord {
   border: 0;
   border-radius: .25rem;
   background: transparent;
-  padding: 0;
+  padding: .15rem;
 }
 
-button.chord:focus-visible {
+.song-map :focus-visible {
   outline-color: #476340;
+}
+
+button.chord:hover, button.chord[aria-pressed='true'] {
+  background: #e6ebdd;
+}
+
+button.chord[aria-pressed='true'] {
+  box-shadow: 0 0 0 1px #a7b5a2;
 }
 
 .chord-symbol, .repeat-symbol {
@@ -386,6 +557,16 @@ button.chord:focus-visible {
   white-space: nowrap;
 }
 
+.chord-annotation {
+  max-inline-size: 10rem;
+  margin-block-start: .2rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--paper-muted);
+  font-size: .78rem;
+  font-weight: 400;
+}
+
 dialog {
   color: inherit;
   border-radius: .9rem;
@@ -397,8 +578,17 @@ dialog::backdrop {
   background: #0d130ddb;
 }
 
-dialog p {
+dialog p, dialog ul {
   margin-block: .7rem;
+}
+
+dialog ul {
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+dialog li + li {
+  margin-block-start: .4rem;
 }
 
 .visually-hidden {
@@ -423,5 +613,9 @@ dialog p {
 
   .metadata-title {
     grid-column: 1 / -1;
+  }
+
+  .map-section-menu {
+    inset-inline: 0 auto;
   }
 }

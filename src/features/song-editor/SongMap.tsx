@@ -1,10 +1,16 @@
-import { useId, type ReactElement } from 'react'
+import { useId, type ReactElement, type Ref } from 'react'
 import type { Project } from '../../application/document/project'
 import { formatDuration } from '../../domain/music/duration'
 
 export type SongMapProps = {
   project: Project
   onSelectChord?: (chordId: string) => void
+  selectedChordId?: string | null
+  selectedChordButton?: Ref<HTMLButtonElement>
+  onEditSection?: (sectionId: string, trigger: HTMLButtonElement) => void
+  onReviewSection?: (sectionId: string, trigger: HTMLButtonElement) => void
+  onMoveSection?: (sectionId: string, toIndex: number, trigger: HTMLButtonElement) => void
+  onRemoveSection?: (sectionId: string, trigger: HTMLButtonElement) => void
 }
 
 const unitNames: Readonly<Record<number, string>> = {
@@ -16,7 +22,9 @@ const unitNames: Readonly<Record<number, string>> = {
   32: 'fusa',
 }
 
-export function SongMap({ project, onSelectChord }: SongMapProps): ReactElement {
+export function SongMap({
+  project, onSelectChord, selectedChordId, selectedChordButton, onEditSection, onReviewSection, onMoveSection, onRemoveSection,
+}: SongMapProps): ReactElement {
   const idPrefix = useId()
   const { artist, key, sections, timeSignature, title } = project.song
   const { numerator, denominator } = timeSignature
@@ -41,32 +49,64 @@ export function SongMap({ project, onSelectChord }: SongMapProps): ReactElement 
       </header>
 
       {sections.length === 0 && (
-        <p className="map-empty">Adicione uma seção pela entrada rápida para montar o mapa.</p>
+        <p className="map-empty">Crie uma seção ou adicione um trecho pela entrada rápida.</p>
       )}
 
       {sections.map((section, sectionIndex) => {
         const headingId = `${idPrefix}-${sectionIndex}`
+        const sectionAppearance = project.presentation.sections[section.id]
         return (
           <section className="map-section" key={section.id} aria-labelledby={headingId}>
-            <h3 id={headingId}>{section.name}</h3>
+            <header className="map-section-header">
+              <h3 id={headingId} style={{
+                color: sectionAppearance?.color,
+                fontWeight: sectionAppearance?.bold === undefined ? undefined : sectionAppearance.bold ? 700 : 400,
+              }}>{section.name.trim() === '' ? 'Seção sem nome' : section.name}</h3>
+              <div className="map-section-actions">
+                {onEditSection && <button type="button" onClick={event => onEditSection(section.id, event.currentTarget)}>Editar seção</button>}
+                {onReviewSection && <button type="button" onClick={event => onReviewSection(section.id, event.currentTarget)}>Revisar texto</button>}
+                {(onMoveSection || onRemoveSection) && <details>
+                  <summary>Opções da seção</summary>
+                  <div className="map-section-menu">
+                    {onMoveSection && <>
+                      <button type="button" disabled={sectionIndex === 0}
+                        onClick={event => onMoveSection(section.id, sectionIndex - 1, event.currentTarget)}>Antecipar seção</button>
+                      <button type="button" disabled={sectionIndex === sections.length - 1}
+                        onClick={event => onMoveSection(section.id, sectionIndex + 1, event.currentTarget)}>Adiar seção</button>
+                    </>}
+                    {onRemoveSection && <button type="button" onClick={event => onRemoveSection(section.id, event.currentTarget)}>Remover seção</button>}
+                  </div>
+                </details>}
+              </div>
+            </header>
             {section.annotation && <p className="section-annotation">{section.annotation}</p>}
             <ol className="measures" role="list">
               {section.measures.map((measure, measureIndex) => (
                 <li className="measure" key={measure.id} aria-label={`Compasso ${measureIndex + 1}`}>
-                  {measure.events.map(event => {
+                  {measure.events.map((event, eventIndex) => {
                     if (event.kind === 'repeat') {
                       return <span className="repeat-symbol" key={event.id} role="img" aria-label="Repetição do compasso anterior">%</span>
                     }
 
+                    const chordPrefix = `${headingId}-${measureIndex}-${eventIndex}`
+                    const symbolId = `${chordPrefix}-symbol`
+                    const durationId = `${chordPrefix}-duration`
+                    const noteId = `${chordPrefix}-note`
+                    const appearance = project.presentation.chords[event.id]
+                    const style = { color: appearance?.color, fontWeight: appearance?.bold ? 700 : 500 }
                     const content = <>
-                      <span className="chord-symbol">{event.symbol}</span>
+                      <span className="chord-symbol" id={symbolId} style={{ textDecorationLine: appearance?.underline ? 'underline' : undefined }}>{event.symbol}</span>
                       {event.duration === undefined
-                        ? <span className="visually-hidden">Duração indefinida</span>
-                        : <span className="chord-duration">{formatDuration(event.duration)} u</span>}
+                        ? <span id={durationId} className="visually-hidden">Duração indefinida</span>
+                        : <span id={durationId} className="chord-duration">{formatDuration(event.duration)} u</span>}
+                      {event.annotation && <span id={noteId} className="chord-annotation">{event.annotation}</span>}
                     </>
                     return onSelectChord
-                      ? <button className="chord" key={event.id} type="button" onClick={() => onSelectChord(event.id)}>{content}</button>
-                      : <span className="chord" key={event.id}>{content}</span>
+                      ? <button className="chord" key={event.id} type="button" style={style} aria-labelledby={symbolId}
+                        aria-describedby={event.annotation ? `${durationId} ${noteId}` : durationId}
+                        ref={selectedChordId === event.id ? selectedChordButton : undefined}
+                        aria-pressed={selectedChordId === event.id} onClick={() => onSelectChord(event.id)}>{content}</button>
+                      : <span className="chord" key={event.id} style={style}>{content}</span>
                   })}
                 </li>
               ))}
