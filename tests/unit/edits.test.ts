@@ -19,6 +19,14 @@ function candidate(project: Project, edit: ProjectEdit): Project {
   return result.value
 }
 
+function withInheritedGetters<T extends object>(fields: T): T {
+  const prototype = {}
+  for (const field of Object.keys(fields) as (keyof T)[]) {
+    Object.defineProperty(prototype, field, { get: () => fields[field] })
+  }
+  return Object.create(prototype) as T
+}
+
 test('monta_revisao_composta_sem_mutar_origem', () => {
   const song = makeSong([[['F', { symbol: 'D', annotation: 'Tema' }, 'G']], [['A']]])
   const [section, untouched] = song.sections
@@ -315,4 +323,70 @@ test('rejeita a troca de identidade em uma substituição de seção', () => {
 
   expect(result).toMatchObject({ ok: false, issues: [{ sectionId: section.id, path: 'song.sections[0].id' }] })
   expect(project).toEqual(before)
+})
+
+test('monta uma fórmula válida a partir de uma classe com getters', () => {
+  class CompoundMeter {
+    get numerator() { return 6 }
+    get denominator() { return 8 }
+  }
+  const project = projectWithSong(makeSong([[[{ symbol: 'F', duration: { numerator: 1, denominator: 3 } }]]]))
+  const revised = candidate(project, { kind: 'timeSignature', timeSignature: new CompoundMeter() })
+
+  expect(revised.song.timeSignature).toEqual({ numerator: 6, denominator: 8 })
+  expect(revised.song.sections[0].measures[0].events[0]).toMatchObject({ duration: { numerator: 2, denominator: 3 } })
+  expect(validateProject(revised)).toEqual([])
+})
+
+test.each(['insertSection', 'replaceSection'] as const)('preserva os campos musicais herdados em %s', kind => {
+  const project = projectWithSong(makeSong([[['F']]]))
+  const sectionId = kind === 'insertSection' ? 'draft-section' : project.song.sections[0].id
+  const chord = { id: 'draft-chord', kind: 'chord' as const, symbol: 'D', duration: { numerator: 1, denominator: 3 }, annotation: 'Tema' }
+  const repeat = { id: 'draft-repeat', kind: 'repeat' as const }
+  const measures = [
+    { id: 'draft-measure', events: [chord] },
+    { id: 'draft-repeat-measure', events: [repeat] },
+  ]
+  const editableFields = { id: sectionId, name: 'Refrão', annotation: 'Duas vezes' }
+  const section = withInheritedGetters({
+    ...editableFields,
+    measures: [
+      withInheritedGetters({
+        id: 'draft-measure',
+        events: [withInheritedGetters({ ...chord, duration: withInheritedGetters(chord.duration) })],
+      }),
+      withInheritedGetters({ id: 'draft-repeat-measure', events: [withInheritedGetters(repeat)] }),
+    ],
+  })
+  const edit = kind === 'insertSection' ? { kind, index: 0, section } : { kind, sectionId, section }
+  const revised = candidate(project, edit)
+
+  expect(revised.song.sections[0]).toEqual({ ...editableFields, measures })
+  expect(validateProject(revised)).toEqual([])
+})
+
+test('preserva propriedades herdadas do estilo de um acorde com ID especial', () => {
+  const project = projectWithSong(makeSong([[['F']]]))
+  const [section] = project.song.sections
+  const [measure] = section.measures
+  const [f] = measure.events
+  const appearance = { color: '#ff0000', bold: false, underline: true }
+  const revised = candidate(project, {
+    kind: 'replaceSection',
+    sectionId: section.id,
+    section: { ...section, measures: [{ ...measure, events: [{ ...f, id: '__proto__' }] }] },
+    chordStyles: { ['__proto__']: withInheritedGetters(appearance) },
+  })
+
+  expect(revised.presentation.chords['__proto__']).toEqual(appearance)
+  expect(revised.presentation.chords['constructor']).toBeUndefined()
+})
+
+test('preserva configurações de impressão herdadas', () => {
+  const project = projectWithSong(makeSong([[['F']]]))
+  const settings = { ...project.printSettings, orientation: 'landscape', chordFontPt: 18, showDurations: true } as const
+  const revised = candidate(project, { kind: 'print', settings: withInheritedGetters(settings) })
+
+  expect(revised.printSettings).toEqual(settings)
+  expect(validateProject(revised)).toEqual([])
 })

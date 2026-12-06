@@ -44,27 +44,41 @@ function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
 }
 
 function copySection(section: Section): Section {
+  const { id, name, annotation, measures } = section
   return {
-    ...section,
-    measures: section.measures.map(measure => ({
-      ...measure,
+    id,
+    name,
+    ...(annotation === undefined ? {} : { annotation }),
+    measures: measures.map(measure => ({
+      id: measure.id,
       events: measure.events.map(event => {
-        if (event.kind === 'chord' && event.duration !== undefined) {
-          return { ...event, duration: { ...event.duration } }
+        const { id, kind } = event
+        if (kind === 'repeat') return { id, kind }
+
+        const { symbol, annotation, duration } = event
+        return {
+          id,
+          kind,
+          symbol,
+          ...(annotation === undefined ? {} : { annotation }),
+          ...(duration === undefined ? {} : {
+            duration: { numerator: duration.numerator, denominator: duration.denominator },
+          }),
         }
-        return { ...event }
       }),
     })),
   }
 }
 
-function withTimeSignature(current: Project, timeSignature: TimeSignature): Result<Project> {
+function withTimeSignature(current: Project, signature: TimeSignature): Result<Project> {
+  const { numerator, denominator } = signature
+  const timeSignature = { numerator, denominator }
   const signatureIssues = validateTimeSignature(timeSignature)
   if (signatureIssues.length > 0) return { ok: false, issues: signatureIssues }
 
-  const song = { ...current.song, timeSignature: { ...timeSignature } }
+  const song = { ...current.song, timeSignature }
   const previousDenominator = current.song.timeSignature.denominator
-  if (previousDenominator === timeSignature.denominator) return { ok: true, value: { ...current, song } }
+  if (previousDenominator === denominator) return { ok: true, value: { ...current, song } }
 
   const issues: Diagnostic[] = []
   song.sections = song.sections.map((section, sectionIndex) => {
@@ -72,7 +86,7 @@ function withTimeSignature(current: Project, timeSignature: TimeSignature): Resu
       const events = measure.events.map((event, eventIndex) => {
         if (event.kind !== 'chord' || event.duration === undefined) return event
 
-        const duration = scaleDuration(event.duration, previousDenominator, timeSignature.denominator)
+        const duration = scaleDuration(event.duration, previousDenominator, denominator)
         if (duration === undefined) {
           issues.push({
             code: 'duration-out-of-range',
@@ -97,15 +111,23 @@ function withTimeSignature(current: Project, timeSignature: TimeSignature): Resu
 
 function withReplacement(current: Project, index: number, section: Section, chordStyles?: ChordStyles): Project {
   const sections = current.song.sections.slice()
-  sections[index] = copySection(section)
+  sections[index] = section
   const candidate = withSections(current, sections)
   const presentation = pruneAppearance(candidate.song, current.presentation)
   if (chordStyles === undefined) return { ...candidate, presentation }
 
   const chords = createAppearanceMap(presentation.chords)
   for (const [id, appearance] of Object.entries(chordStyles)) {
-    if (appearance === null) delete chords[id]
-    else if (appearance !== undefined) chords[id] = { ...appearance }
+    if (appearance === null) {
+      delete chords[id]
+    } else if (appearance !== undefined) {
+      const { color, bold, underline } = appearance
+      chords[id] = {
+        ...(color === undefined ? {} : { color }),
+        ...(bold === undefined ? {} : { bold }),
+        ...(underline === undefined ? {} : { underline }),
+      }
+    }
   }
   return { ...candidate, presentation: { ...presentation, chords } }
 }
@@ -163,7 +185,8 @@ export function buildCandidate(current: Project, edit: ProjectEdit): Result<Proj
       const index = sections.findIndex(section => section.id === edit.sectionId)
       if (index === -1) return missingSection(edit.sectionId)
       if (edit.kind === 'replaceSection') {
-        if (edit.section.id !== edit.sectionId) {
+        const section = copySection(edit.section)
+        if (section.id !== edit.sectionId) {
           return {
             ok: false,
             issues: [{
@@ -174,7 +197,7 @@ export function buildCandidate(current: Project, edit: ProjectEdit): Result<Proj
             }],
           }
         }
-        return { ok: true, value: withReplacement(current, index, edit.section, edit.chordStyles) }
+        return { ok: true, value: withReplacement(current, index, section, edit.chordStyles) }
       }
 
       const remaining = sections.slice()
@@ -190,7 +213,10 @@ export function buildCandidate(current: Project, edit: ProjectEdit): Result<Proj
     }
     case 'moveMeasure':
       return moveMeasure(current, edit)
-    case 'print':
-      return { ok: true, value: { ...current, printSettings: { ...edit.settings } } }
+    case 'print': {
+      const { paper, orientation, margins, chordFontPt, sectionFontPt, annotationFontPt, showDurations, colorMode } = edit.settings
+      const printSettings = { paper, orientation, margins, chordFontPt, sectionFontPt, annotationFontPt, showDurations, colorMode }
+      return { ok: true, value: { ...current, printSettings } }
+    }
   }
 }
