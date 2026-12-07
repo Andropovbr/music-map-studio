@@ -167,6 +167,7 @@ button:not(:disabled) {
 
 .editor-fields {
   margin-block-start: .85rem;
+  container-type: inline-size;
 }
 
 .editor-fields textarea {
@@ -259,12 +260,33 @@ button:not(:disabled) {
   font-weight: 650;
 }
 
-.draft-chord + .draft-chord {
-  margin-block-start: .65rem;
+.draft-chords {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
+
+.draft-chord {
+  display: grid;
+  gap: .35rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.draft-chord:only-child {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .45rem;
 }
 
 .compact-actions {
   gap: .3rem;
+}
+
+.draft-chord .compact-actions,
+.draft-measure-footer .compact-actions {
+  margin-block-start: 0;
 }
 
 .compact-actions .quiet-button {
@@ -274,17 +296,50 @@ button:not(:disabled) {
   font-size: .75rem;
 }
 
-.measure-actions {
+.draft-measure-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .4rem .55rem;
+  margin-block-start: .55rem;
+}
+
+.measure-secondary-actions {
+  min-inline-size: 0;
+}
+
+.measure-secondary-actions[open] {
+  flex: 1 0 100%;
+}
+
+.measure-secondary-actions summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding: .25rem .55rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.measure-secondary-actions summary:hover {
+  background: var(--field);
+  color: inherit;
+}
+
+.measure-secondary-panel {
+  display: grid;
+  gap: .55rem;
   margin-block-start: .55rem;
   padding-block-start: .55rem;
   border-block-start: 1px solid var(--line);
 }
 
-.measure-destination {
-  margin-block-start: .55rem;
-}
-
-.editor-fields input[aria-invalid='true'] {
+.editor-fields input[aria-invalid='true'],
+.editor-fields textarea[aria-invalid='true'] {
   border-color: #e9a292;
 }
 
@@ -707,5 +762,19 @@ dialog .draft-error {
 
   .map-section-menu {
     inset-inline: 0 auto;
+  }
+
+  .draft-section-fields,
+  .draft-chords,
+  .draft-chord:only-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 20rem) {
+  .draft-section-fields,
+  .draft-chords,
+  .draft-chord:only-child {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

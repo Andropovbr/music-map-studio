@@ -127,7 +127,9 @@ test('confirma_edicao_textual_ambigua_e_impacto_de_repeticao', async ({ page }) 
 
   await map.getByRole('button', { name: 'Editar visualmente' }).click()
   const section = page.getByRole('region', { name: 'Editar visualmente' })
-  await section.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Remover compasso' }).click()
+  const measure3 = section.getByRole('group', { name: 'Compasso 3' })
+  await measure3.getByText('Ações do compasso').click()
+  await measure3.getByRole('button', { name: 'Remover compasso' }).click()
   const applySection = section.getByRole('button', { name: 'Aplicar seção' })
   await applySection.click()
   await expect(dialog.getByText(/passará a repetir/)).toHaveCount(2)
@@ -154,7 +156,9 @@ test('reordena_secoes_e_compassos_e_cria_repeticao_em_rascunho', async ({ page }
   await intro.getByRole('button', { name: 'Editar visualmente' }).click()
   const section = page.getByRole('region', { name: 'Editar visualmente' })
   await section.getByRole('textbox', { name: 'Anotação da seção' }).fill('Retomar após o solo')
-  await section.getByRole('group', { name: 'Compasso 2' }).getByRole('button', { name: 'Antecipar compasso' }).click()
+  const measure2 = section.getByRole('group', { name: 'Compasso 2' })
+  await measure2.getByText('Ações do compasso').click()
+  await measure2.getByRole('button', { name: 'Antecipar compasso' }).click()
   await section.getByRole('button', { name: 'Adicionar compasso' }).click()
   await section.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Repetir compasso anterior' }).click()
   await section.getByRole('button', { name: 'Aplicar seção' }).click()
@@ -206,7 +210,9 @@ test('move_compasso_para_outra_secao_com_confirmacao_e_um_desfazer', async ({ pa
   await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
   await intro.getByRole('button', { name: 'Editar visualmente' }).click()
   const draft = page.getByRole('region', { name: 'Editar visualmente' })
-  await draft.getByRole('group', { name: 'Compasso 2' }).getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  const measure2 = draft.getByRole('group', { name: 'Compasso 2' })
+  await measure2.getByText('Ações do compasso').click()
+  await measure2.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
   await draft.getByRole('button', { name: 'Aplicar seção' }).click()
 
   const dialog = page.getByRole('dialog')
@@ -417,7 +423,9 @@ test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async
 
   await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
   const draft = page.getByRole('region', { name: 'Editar visualmente' })
-  await draft.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Antecipar compasso' }).click()
+  const measure3Move = draft.getByRole('group', { name: 'Compasso 3' })
+  await measure3Move.getByText('Ações do compasso').click()
+  await measure3Move.getByRole('button', { name: 'Antecipar compasso' }).click()
   await draft.getByRole('button', { name: 'Aplicar seção' }).click()
 
   const [b1, b2, b3, b4] = await Promise.all([1, 2, 3, 4].map(n => intro.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox()))
@@ -428,7 +436,9 @@ test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async
   await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('D')
 
   await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
-  await draft.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Remover compasso' }).click()
+  const measure3Remove = draft.getByRole('group', { name: 'Compasso 3' })
+  await measure3Remove.getByText('Ações do compasso').click()
+  await measure3Remove.getByRole('button', { name: 'Remover compasso' }).click()
   await draft.getByRole('button', { name: 'Aplicar seção' }).click()
 
   const [r1, r3] = await Promise.all([
@@ -439,7 +449,9 @@ test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async
   await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
 
   await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
-  await draft.getByRole('group', { name: 'Compasso 3' }).getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  const measure3Transfer = draft.getByRole('group', { name: 'Compasso 3' })
+  await measure3Transfer.getByText('Ações do compasso').click()
+  await measure3Transfer.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
   await draft.getByRole('button', { name: 'Aplicar seção' }).click()
 
   await expect(intro.getByRole('listitem')).toHaveCount(2)
@@ -589,7 +601,9 @@ test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_de
   await visual.getByRole('textbox', { name: 'Nome da seção' }).fill('Intro')
   await expectLineCopyEnabled()
 
-  await visual.getByRole('group', { name: 'Compasso 1' }).getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  const measure1Transfer = visual.getByRole('group', { name: 'Compasso 1' })
+  await measure1Transfer.getByText('Ações do compasso').click()
+  await measure1Transfer.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
   await expectLineCopyBlocked()
   await visual.getByRole('button', { name: 'Cancelar edição' }).click()
   await expectLineCopyEnabled()
@@ -807,4 +821,135 @@ test('bloqueia_adicionar_n_copias_em_rascunho_sujo_e_aplica_apos_concluir_ou_com
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(ponte.getByRole('listitem')).toHaveCount(4)
   await expect(ponte.getByRole('listitem', { name: 'Compasso 4' })).toContainText('Am')
+})
+
+test('compacta_formulario_visual_no_desktop_empilha_em_largura_estreita_e_navega_acoes_recolhidas', async ({ page }) => {
+  await addMap(page, '[Intro]\nC F |\nG |\n[Ponte]\nD |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const editIntro = intro.getByRole('button', { name: /Editar visualmente.*Intro/ })
+
+  await editIntro.click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  const nameField = visual.getByRole('textbox', { name: 'Nome da seção' })
+  const annotationField = visual.getByRole('textbox', { name: 'Anotação da seção' })
+  await expect(nameField).toBeFocused()
+
+  const [nameBox, annotationBox] = await Promise.all([nameField.boundingBox(), annotationField.boundingBox()])
+  expect(Math.abs(annotationBox!.y - nameBox!.y)).toBeLessThanOrEqual(2)
+  expect(annotationBox!.x).toBeGreaterThan(nameBox!.x)
+
+  const measure1 = visual.getByRole('group', { name: 'Compasso 1' })
+  const measure2 = visual.getByRole('group', { name: 'Compasso 2' })
+  const m1Chord1 = measure1.getByRole('textbox', { name: 'Cifra do acorde 1' })
+  const m1Chord2 = measure1.getByRole('textbox', { name: 'Cifra do acorde 2' })
+  const [m1c1Box, m1c2Box] = await Promise.all([m1Chord1.boundingBox(), m1Chord2.boundingBox()])
+  expect(Math.abs(m1c2Box!.y - m1c1Box!.y)).toBeLessThanOrEqual(2)
+  expect(m1c2Box!.x).toBeGreaterThan(m1c1Box!.x)
+
+  for (const measure of [measure1, measure2]) {
+    await expect(measure.getByRole('button', { name: 'Antecipar compasso' })).toBeHidden()
+    await expect(measure.getByRole('button', { name: 'Adiar compasso' })).toBeHidden()
+    await expect(measure.getByRole('button', { name: 'Remover compasso' })).toBeHidden()
+    await expect(measure.getByRole('combobox', { name: 'Mover para o fim da seção' })).toBeHidden()
+  }
+
+  const measure1Toggle = measure1.getByText('Ações do compasso')
+  const measure2Toggle = measure2.getByText('Ações do compasso')
+  await expect(measure1Toggle).toHaveAccessibleName(/Ações do compasso 1/)
+  await expect(measure2Toggle).toHaveAccessibleName(/Ações do compasso 2/)
+
+  await measure1.getByRole('button', { name: 'Adicionar acorde' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(measure1Toggle).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(measure2.getByRole('textbox', { name: 'Cifra do acorde 1' })).toBeFocused()
+
+  await measure2Toggle.focus()
+  await page.keyboard.press('Enter')
+  const moveBack = measure2.getByRole('button', { name: 'Antecipar compasso' })
+  const removeMeasure = measure2.getByRole('button', { name: 'Remover compasso' })
+  const transferSelect = measure2.getByRole('combobox', { name: 'Mover para o fim da seção' })
+  await expect(moveBack).toBeVisible()
+  await expect(removeMeasure).toBeVisible()
+  await expect(transferSelect).toBeVisible()
+
+  await page.keyboard.press('Tab')
+  await expect(moveBack).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(removeMeasure).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(transferSelect).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(moveBack).toBeHidden()
+  await expect(measure2Toggle).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(visual.getByRole('button', { name: 'Adicionar compasso' })).toBeFocused()
+
+  await measure2Toggle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(moveBack).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(visual.getByRole('group', { name: 'Compasso 1' }).getByRole('textbox', { name: 'Cifra do acorde 1' })).toHaveValue('G')
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true)
+
+  await visual.getByRole('button', { name: 'Aplicar seção' }).click()
+  await expect(editIntro).toBeFocused()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 1' })).toContainText('G')
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await editIntro.click()
+  await expect(nameField).toBeFocused()
+  const [narrowNameBox, narrowAnnotationBox] = await Promise.all([nameField.boundingBox(), annotationField.boundingBox()])
+  expect(narrowAnnotationBox!.y).toBeGreaterThan(narrowNameBox!.y)
+
+  const narrowMeasure2 = visual.getByRole('group', { name: 'Compasso 2' })
+  const [nC1Box, nC2Box] = await Promise.all([
+    narrowMeasure2.getByRole('textbox', { name: 'Cifra do acorde 1' }).boundingBox(),
+    narrowMeasure2.getByRole('textbox', { name: 'Cifra do acorde 2' }).boundingBox(),
+  ])
+  expect(nC2Box!.y).toBeGreaterThan(nC1Box!.y)
+
+  await narrowMeasure2.getByText('Ações do compasso').click()
+  await expect(narrowMeasure2.getByRole('combobox', { name: 'Mover para o fim da seção' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  await visual.getByRole('button', { name: 'Cancelar edição' }).press('Enter')
+  await expect(editIntro).toBeFocused()
+})
+
+test('mantem_erro_visivel_junto_ao_compasso_com_acoes_recolhidas', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n% |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const editIntro = intro.getByRole('button', { name: /Editar visualmente.*Intro/ })
+
+  await editIntro.click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  const applySection = visual.getByRole('button', { name: 'Aplicar seção' })
+
+  await visual.getByRole('button', { name: 'Adicionar compasso' }).click()
+  const measure3 = visual.getByRole('group', { name: 'Compasso 3' })
+  await applySection.click()
+
+  await expect(measure3.getByRole('button', { name: 'Remover compasso' })).toBeHidden()
+  await expect(measure3.locator('.draft-error')).toBeVisible()
+  await expect(measure3.locator('.draft-error')).toContainText('Adicione um acorde ou uma repetição ao compasso.')
+  await expect(measure3).toHaveAccessibleDescription(/Adicione um acorde ou uma repetição ao compasso\./)
+
+  await measure3.getByRole('button', { name: 'Adicionar acorde' }).click()
+  await applySection.click()
+
+  const chordField = measure3.getByRole('textbox', { name: 'Cifra do acorde 1' })
+  await expect(measure3.getByRole('button', { name: 'Remover compasso' })).toBeHidden()
+  await expect(measure3.locator('.draft-error')).toBeVisible()
+  await expect(measure3.locator('.draft-error')).toContainText('Informe o símbolo do acorde.')
+  await expect(chordField).toHaveAttribute('aria-invalid', 'true')
+
+  await chordField.fill('G')
+  await applySection.click()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
+  await expect(editIntro).toBeFocused()
 })
