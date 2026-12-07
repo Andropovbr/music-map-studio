@@ -120,6 +120,26 @@ test('executa_o_zip_extraido_sem_rede_externa', async ({ page, context, baseURL,
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
   }
 
+  await page.emulateMedia({ media: 'screen' })
+  await page.getByRole('button', { name: 'Voltar ao editor' }).click()
+  const newProject = page.getByRole('button', { name: 'Novo projeto', exact: true })
+  const newProjectDialog = page.getByRole('dialog', { name: 'Criar novo projeto?' })
+  await expect(newProject).toBeVisible()
+  await newProject.click()
+  await newProjectDialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(title).toHaveValue('Always')
+  await expect(chord).toHaveCSS('color', red)
+
+  await newProject.click()
+  await newProjectDialog.getByRole('button', { name: 'Criar projeto' }).click()
+  await expect(title).toBeEmpty()
+  await expect(intro).toHaveCount(0)
+  await expect(undo).toBeDisabled()
+  await expect(redo).toBeDisabled()
+  await page.reload()
+  await expect(title).toBeEmpty()
+  await expect(intro).toHaveCount(0)
+
   expect(externalRequests).toEqual([])
   expect(failedLocalRequests).toEqual([])
 })
