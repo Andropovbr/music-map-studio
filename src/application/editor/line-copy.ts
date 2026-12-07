@@ -6,7 +6,18 @@ import { buildCandidate } from './edits'
 import { prepareCandidate, type Preparation, type Session } from './revisions'
 import { idAllocator, type AllocateId } from './text-edit'
 
-const maximumCopyCount = 20
+export const maximumCopyCount = 20
+export const copyCountErrorMessage = `Informe um número inteiro entre 1 e ${maximumCopyCount} para copiar a linha.`
+
+/**
+ * Converte a contagem textual em inteiro válido de 1 a `maximumCopyCount`.
+ */
+export function parseCopyCount(raw: string): number | undefined {
+  const trimmed = raw.trim()
+  if (!/^-?\d+$/.test(trimmed)) return undefined
+  const count = Number(trimmed)
+  return Number.isSafeInteger(count) && count >= 1 && count <= maximumCopyCount ? count : undefined
+}
 
 function cloneChordEvent(
   source: ChordEvent,
@@ -58,7 +69,7 @@ export function prepareLineCopies(
       kind: 'invalid',
       issues: [{
         code: 'invalid-copy-count',
-        message: `Informe um número inteiro entre 1 e ${maximumCopyCount} para copiar a linha.`,
+        message: copyCountErrorMessage,
         sectionId,
         measureId: firstMeasureId,
       }],

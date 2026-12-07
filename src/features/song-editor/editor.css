@@ -284,6 +284,10 @@ button:not(:disabled) {
   margin-block-start: .55rem;
 }
 
+.editor-fields input[aria-invalid='true'] {
+  border-color: #e9a292;
+}
+
 .draft-error {
   margin: .55rem 0;
   color: #ffe0d0;
@@ -657,6 +661,15 @@ dialog ul {
 
 dialog li + li {
   margin-block-start: .4rem;
+}
+
+.dialog-context {
+  color: var(--muted);
+  font-size: .86rem;
+}
+
+dialog .draft-error {
+  margin: 0;
 }
 
 .visually-hidden {

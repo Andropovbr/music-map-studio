@@ -505,6 +505,7 @@ test('duplica_linha_por_teclado_em_largura_estreita_e_oculta_controles_na_previa
   await expect(paper).toBeVisible()
   await expect(paper.getByText('Ações da linha')).toHaveCount(0)
   await expect(paper.getByText('Duplicar linha')).toHaveCount(0)
+  await expect(paper.getByText('Adicionar N cópias')).toHaveCount(0)
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByText('Ações da linha').first()).toBeHidden()
   await expect(paper.getByRole('button')).toHaveCount(0)
@@ -533,14 +534,23 @@ test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_de
     const menu = intro.locator('.map-line-menu')
     await expect(menu).toContainText(blockedText)
     const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+    const addCopies = intro.getByRole('button', { name: 'Adicionar N cópias' })
     await expect(duplicate).toBeDisabled()
     await expect(duplicate).toHaveAccessibleDescription(blockedText)
+    await expect(addCopies).toBeDisabled()
+    await expect(addCopies).toHaveAccessibleDescription(blockedText)
     // Também verifica proteção no manipulador caso o controle seja acionado programaticamente.
     await duplicate.evaluate(button => {
       const htmlButton = button as HTMLButtonElement
       htmlButton.disabled = false
       htmlButton.click()
     })
+    await addCopies.evaluate(button => {
+      const htmlButton = button as HTMLButtonElement
+      htmlButton.disabled = false
+      htmlButton.click()
+    })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(intro.getByRole('listitem')).toHaveCount(2)
     await expect(undo).toBeEnabled()
     await expect(redo).toBeEnabled()
@@ -552,6 +562,7 @@ test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_de
     await toggle.click()
     await expect(intro.locator('.map-line-menu')).not.toContainText(blockedText)
     await expect(intro.getByRole('button', { name: 'Duplicar linha' })).toBeEnabled()
+    await expect(intro.getByRole('button', { name: 'Adicionar N cópias' })).toBeEnabled()
     await toggle.click()
   }
 
@@ -638,4 +649,162 @@ test('permite_copiar_com_editor_aberto_sem_mudancas_e_atualiza_revisao', async (
   await review.getByRole('button', { name: 'Aplicar texto' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(introUpdated.getByRole('listitem', { name: 'Compasso 2' })).toContainText('Dm')
+})
+
+test('adiciona_n_copias_pelo_teclado_com_validacao_escape_e_historico', async ({ page }) => {
+  await page.addInitScript(() => {
+    let calls = 0
+    const original = crypto.randomUUID.bind(crypto)
+    Object.defineProperty(window, '__uuidCalls', { get: () => calls })
+    crypto.randomUUID = () => {
+      calls += 1
+      return original()
+    }
+  })
+
+  await addMap(page, '[Intro]\nC |\n% | G |\n% |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const line2Toggle = intro.getByText('Ações da linha').nth(1)
+
+  await line2Toggle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  const addCopiesButton = intro.getByRole('button', { name: 'Adicionar N cópias' })
+  await expect(addCopiesButton).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  const countField = dialog.getByLabel('Quantidade de cópias adicionais')
+  await expect(countField).toBeFocused()
+
+  const callsBeforeInvalid = await page.evaluate(() => (window as unknown as { __uuidCalls: number }).__uuidCalls)
+  for (const invalidValue of ['', '0', '-2', '1.5', '21']) {
+    await countField.fill(invalidValue)
+    await countField.press('Enter')
+    await expect(dialog).toBeVisible()
+    await expect(countField).toHaveAttribute('aria-invalid', 'true')
+    await expect(countField).toHaveAccessibleDescription(/1.*20/)
+  }
+  const callsAfterInvalid = await page.evaluate(() => (window as unknown as { __uuidCalls: number }).__uuidCalls)
+  expect(callsAfterInvalid).toBe(callsBeforeInvalid)
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(line2Toggle).toBeFocused()
+  await expect(intro.getByRole('listitem')).toHaveCount(4)
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(countField).toBeFocused()
+  await countField.fill('3')
+  await countField.press('Enter')
+
+  await expect(dialog).toHaveCount(0)
+  await expect(line2Toggle).toBeFocused()
+  await expect(page.locator('.entry-status')).toContainText(/3 cópias/i)
+
+  await expect(intro.getByRole('listitem')).toHaveCount(10)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('%')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 4' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 5' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 6' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 7' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 8' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 9' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 10' })).toContainText('%')
+
+  const boxes = await Promise.all([2, 4, 5, 6, 7, 8, 9, 10].map(n =>
+    intro.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox(),
+  ))
+  const [m2, m4, m5, m6, m7, m8, m9, m10] = boxes
+  expect(m4!.y).toBeGreaterThan(m2!.y)
+  expect(Math.abs(m5!.y - m4!.y)).toBeLessThanOrEqual(1)
+  expect(m5!.x).toBeGreaterThan(m4!.x)
+  expect(m6!.y).toBeGreaterThan(m4!.y)
+  expect(Math.abs(m7!.y - m6!.y)).toBeLessThanOrEqual(1)
+  expect(m7!.x).toBeGreaterThan(m6!.x)
+  expect(m8!.y).toBeGreaterThan(m6!.y)
+  expect(Math.abs(m9!.y - m8!.y)).toBeLessThanOrEqual(1)
+  expect(m9!.x).toBeGreaterThan(m8!.x)
+  expect(m10!.y).toBeGreaterThan(m8!.y)
+
+  const undo = page.getByRole('button', { name: 'Desfazer', exact: true })
+  const redo = page.getByRole('button', { name: 'Refazer', exact: true })
+  await undo.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(4)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 4' })).toContainText('%')
+  await redo.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(10)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 9' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 10' })).toContainText('%')
+})
+
+test('bloqueia_adicionar_n_copias_em_rascunho_sujo_e_aplica_apos_concluir_ou_com_editor_limpo', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Ponte]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+  const blockedText = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  await visual.getByRole('textbox', { name: 'Nome da seção' }).fill('Intro revisada')
+
+  await intro.getByText('Ações da linha').click()
+  await expect(intro.locator('.map-line-menu')).toContainText(blockedText)
+  await expect(intro.getByRole('button', { name: 'Adicionar N cópias' })).toBeDisabled()
+  await intro.getByText('Ações da linha').click()
+
+  await visual.getByRole('button', { name: 'Aplicar seção' }).click()
+  const introUpdated = map.getByRole('region', { name: 'Intro revisada' })
+  await introUpdated.getByText('Ações da linha').click()
+  await introUpdated.getByRole('button', { name: 'Adicionar N cópias' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const countField = dialog.getByLabel('Quantidade de cópias adicionais')
+  await expect(countField).toBeFocused()
+  await countField.fill('2')
+  // Simula rascunho pendente criado antes da confirmação do diálogo para exercitar a revalidação no manipulador.
+  await page.evaluate(() => {
+    const textarea = document.querySelector<HTMLTextAreaElement>('textarea[placeholder*="Intro"]')
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+    if (!textarea || !setter) throw new Error('Campo de entrada rápida não encontrado.')
+    setter.call(textarea, '[Extra]\nF |')
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText(blockedText)
+  await expect(introUpdated.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+
+  await introUpdated.getByText('Ações da linha').click()
+  await introUpdated.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  await expect(countField).toBeFocused()
+  await countField.fill('2')
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(introUpdated.getByRole('listitem')).toHaveCount(3)
+
+  await ponte.getByRole('button', { name: /Editar texto.*Ponte/ }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
+  await ponte.getByText('Ações da linha').click()
+  await ponte.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  await expect(countField).toBeFocused()
+  await countField.fill('2')
+  await countField.press('Enter')
+  await expect(ponte.getByRole('listitem')).toHaveCount(3)
+
+  const reviewField = review.getByRole('textbox', { name: 'Notação do trecho' })
+  await expect(reviewField).toHaveValue('[Ponte]\nG |\nG |\nG |')
+  await reviewField.fill('[Ponte]\nG |\nG |\nG |\nAm |')
+  await review.getByRole('button', { name: 'Aplicar texto' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(ponte.getByRole('listitem')).toHaveCount(4)
+  await expect(ponte.getByRole('listitem', { name: 'Compasso 4' })).toContainText('Am')
 })

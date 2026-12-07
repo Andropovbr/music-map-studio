@@ -13,6 +13,7 @@ export type SongMapProps = {
   onMoveSection?: (sectionId: string, toIndex: number, trigger: HTMLButtonElement) => void
   onRemoveSection?: (sectionId: string, trigger: HTMLButtonElement) => void
   onDuplicateLine?: (sectionId: string, firstMeasureId: string, trigger: HTMLElement) => void
+  onAddLineCopies?: (sectionId: string, firstMeasureId: string, trigger: HTMLElement) => void
   lineCopyBlockedReason?: string
 }
 
@@ -27,7 +28,7 @@ const unitNames: Readonly<Record<number, string>> = {
 
 export function SongMap({
   project, onSelectChord, selectedChordId, selectedChordButton, onEditSection, onReviewSection, onMoveSection, onRemoveSection,
-  onDuplicateLine, lineCopyBlockedReason,
+  onDuplicateLine, onAddLineCopies, lineCopyBlockedReason,
 }: SongMapProps): ReactElement {
   const idPrefix = useId()
   const { artist, key, sections, timeSignature, title } = project.song
@@ -133,7 +134,7 @@ export function SongMap({
                         )
                       })}
                     </ol>
-                    {onDuplicateLine && <details className="map-line-actions">
+                    {(onDuplicateLine || onAddLineCopies) && <details className="map-line-actions">
                       <summary
                         id={lineActionsId}
                         aria-label={`Ações da linha ${lineIndex + 1} · ${sectionTitle}`}
@@ -143,7 +144,7 @@ export function SongMap({
                       </summary>
                       <div className="map-line-menu">
                         {lineCopyBlockedReason && <p className="map-line-note" id={lineBlockedId}>{lineCopyBlockedReason}</p>}
-                        <button
+                        {onDuplicateLine && <button
                           type="button"
                           disabled={copyBlocked}
                           aria-describedby={copyBlocked ? lineBlockedId : undefined}
@@ -155,7 +156,20 @@ export function SongMap({
                           }}
                         >
                           Duplicar linha
-                        </button>
+                        </button>}
+                        {onAddLineCopies && <button
+                          type="button"
+                          disabled={copyBlocked}
+                          aria-describedby={copyBlocked ? lineBlockedId : undefined}
+                          onClick={event => {
+                            const details = event.currentTarget.closest('details')
+                            const summary = details?.querySelector('summary') ?? event.currentTarget
+                            if (details && !copyBlocked) details.open = false
+                            onAddLineCopies(section.id, line[0].id, summary)
+                          }}
+                        >
+                          Adicionar N cópias
+                        </button>}
                       </div>
                     </details>}
                   </div>

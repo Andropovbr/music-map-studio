@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildCandidate } from '../../src/application/editor/edits'
-import { prepareLineCopies } from '../../src/application/editor/line-copy'
+import {
+  copyCountErrorMessage,
+  maximumCopyCount,
+  parseCopyCount,
+  prepareLineCopies,
+} from '../../src/application/editor/line-copy'
 import {
   applyPrepared,
   createSession,
@@ -342,5 +347,142 @@ describe('cópia de linha', () => {
       ok: false,
       issues: [{ code: 'confirmation-required' }],
     })
+  })
+
+  it('fixa N = 1 e N = 3 cópias com IDs únicos, equivalência musical e Desfazer/Refazer em lote único', () => {
+    const song = songFromNotation('[Intro]\nC@1/3 E |\n% | % | G@2 |\n% |')
+    const [intro] = song.sections
+    const [line1Measure, line2First, line2Second, line2Third, line3Measure] = intro.measures
+    const [cEvent, eEvent] = line1Measure.events
+    const [gEvent] = line2Third.events
+    if (cEvent.kind !== 'chord' || eEvent.kind !== 'chord' || gEvent.kind !== 'chord') {
+      throw new Error('Esperava acordes explícitos na fixture.')
+    }
+
+    const baseProject = projectWithSong({
+      ...song,
+      sections: [{
+        ...intro,
+        measures: [
+          { ...line1Measure, events: [{ ...cEvent, annotation: 'Ataque' }, eEvent] },
+          line2First,
+          line2Second,
+          { ...line2Third, events: [{ ...gEvent, annotation: 'Final' }] },
+          line3Measure,
+        ],
+      }],
+    })
+    const session = createSession(freeze({
+      ...baseProject,
+      presentation: {
+        chords: createAppearanceMap({
+          [cEvent.id]: { color: '#aa1122', bold: true },
+          [gEvent.id]: { underline: true },
+        }),
+        sections: createAppearanceMap(),
+      },
+    }))
+    const originalResolved = resolveRepeats(session.current.song)
+    const originalLineResolved = [line2First, line2Second, line2Third].map(measure =>
+      originalResolved.get(measure.events[0].id) ?? measure.events,
+    )
+
+    const singleApplied = value(applyPrepared(
+      session,
+      prepared(prepareLineCopies(session, intro.id, line2First.id, 1, idGenerator('n1'))),
+      false,
+    ))
+    expect(formatNotation(singleApplied.current.song.sections)).toBe(
+      '[Intro]\nC@1/3 E |\n% | % | G@2 |\nC@1/3 E | % | G@2 |\n% |',
+    )
+
+    const batchChange = prepared(prepareLineCopies(session, intro.id, line2First.id, 3, idGenerator('n3')))
+    expect(batchChange.repeatImpacts).toEqual([])
+    const batchApplied = value(applyPrepared(session, batchChange, false))
+    const [updatedIntro] = batchApplied.current.song.sections
+
+    expect(formatNotation([updatedIntro])).toBe(
+      '[Intro]\nC@1/3 E |\n% | % | G@2 |\nC@1/3 E | % | G@2 |\nC@1/3 E | % | G@2 |\nC@1/3 E | % | G@2 |\n% |',
+    )
+    expect(updatedIntro.measures.slice(0, 4)).toEqual(session.current.song.sections[0].measures.slice(0, 4))
+    expect(updatedIntro.measures.at(-1)).toEqual(line3Measure)
+
+    const batchResolved = resolveRepeats(batchApplied.current.song)
+    for (let copyIndex = 0; copyIndex < 3; copyIndex++) {
+      const start = 4 + copyIndex * 3
+      const copyMeasures = updatedIntro.measures.slice(start, start + 3)
+      expect(copyMeasures[0].lineBreakBefore).toBe(true)
+      expect(copyMeasures[1].lineBreakBefore).toBeUndefined()
+      expect(copyMeasures[2].lineBreakBefore).toBeUndefined()
+
+      expect(copyMeasures[0].events).toMatchObject([
+        { kind: 'chord', symbol: 'C', duration: parseDuration('1/3'), annotation: 'Ataque' },
+        { kind: 'chord', symbol: 'E' },
+      ])
+      expect(batchApplied.current.presentation.chords[copyMeasures[0].events[0].id]).toEqual({
+        color: '#aa1122',
+        bold: true,
+      })
+      expect(copyMeasures[1].events).toMatchObject([{ kind: 'repeat' }])
+      expect(batchResolved.get(copyMeasures[1].events[0].id)).toEqual(originalLineResolved[1])
+      expect(copyMeasures[2].events).toMatchObject([
+        { kind: 'chord', symbol: 'G', duration: parseDuration('2'), annotation: 'Final' },
+      ])
+      expect(batchApplied.current.presentation.chords[copyMeasures[2].events[0].id]).toEqual({
+        underline: true,
+      })
+    }
+
+    const allIds = updatedIntro.measures.flatMap(measure => [
+      measure.id,
+      ...measure.events.map(event => event.id),
+    ])
+    expect(new Set(allIds).size).toBe(allIds.length)
+
+    const undone = undo(batchApplied)
+    expect(undone.current).toEqual(session.current)
+    const redone = redo(undone)
+    expect(redone.current).toEqual(batchApplied.current)
+  })
+
+  it('rejeita contagem vazia, zero, negativa, fracionária e acima do limite sem consumir IDs', () => {
+    expect(maximumCopyCount).toBe(20)
+    for (const invalidText of ['', '   ', '0', '-1', '-10', '1.5', '2,5', '21', '100', 'abc', '1e2']) {
+      expect(parseCopyCount(invalidText)).toBeUndefined()
+    }
+    expect(parseCopyCount('1')).toBe(1)
+    expect(parseCopyCount(' 3 ')).toBe(3)
+    expect(parseCopyCount('20')).toBe(20)
+
+    const song = songFromNotation('[Intro]\nC |')
+    const [intro] = song.sections
+    const [firstMeasure] = intro.measures
+    const session = createSession(freeze(projectWithSong(song)))
+
+    let generatedIds = 0
+    const trackedNewId = () => {
+      generatedIds += 1
+      return `copy-${generatedIds}`
+    }
+
+    for (const invalidCount of [Number(''), Number.NaN, 0, -1, 1.5, maximumCopyCount + 1]) {
+      expect(prepareLineCopies(session, intro.id, firstMeasure.id, invalidCount, trackedNewId)).toEqual({
+        kind: 'invalid',
+        issues: [{
+          code: 'invalid-copy-count',
+          message: copyCountErrorMessage,
+          sectionId: intro.id,
+          measureId: firstMeasure.id,
+        }],
+      })
+    }
+    expect(generatedIds).toBe(0)
+
+    const maxApplied = value(applyPrepared(
+      session,
+      prepared(prepareLineCopies(session, intro.id, firstMeasure.id, maximumCopyCount, trackedNewId)),
+      false,
+    ))
+    expect(maxApplied.current.song.sections[0].measures).toHaveLength(1 + maximumCopyCount)
   })
 })

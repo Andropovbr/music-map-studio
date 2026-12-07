@@ -1,7 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactElement } from 'react'
 import { createProject, type Project } from './application/document/project'
 import { buildCandidate, type ProjectEdit } from './application/editor/edits'
-import { prepareLineCopies } from './application/editor/line-copy'
+import { copyCountErrorMessage, maximumCopyCount, parseCopyCount, prepareLineCopies } from './application/editor/line-copy'
 import { prepareCandidate, type Preparation, type PreparedChange, type ReplacementLoss, type Session } from './application/editor/revisions'
 import {
   acceptImport, applyAndSave, prepareImport, requiresReplacementConfirmation, restoreSession, startNewProject, travelAndSave,
@@ -11,7 +11,7 @@ import { prepareTextEdit, sectionToEditText } from './application/editor/text-ed
 import type { Diagnostic } from './domain/music/diagnostics'
 import { formatDuration } from './domain/music/duration'
 import type { EffectiveChord } from './domain/music/repeats'
-import type { ChordEvent, Section } from './domain/music/song'
+import { measureLines, type ChordEvent, type Section } from './domain/music/song'
 import type { ChordAppearance, PrintSettings } from './domain/presentation/presentation'
 import { ChordInspector } from './features/chord-inspector/ChordInspector'
 import { PrintPreview } from './features/print-preview/PrintPreview'
@@ -32,6 +32,16 @@ type Confirmation = { trigger: HTMLElement | null } & (
 )
 
 type ImportRead = { kind: 'reading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
+
+type CopyDialog = {
+  sectionId: string
+  firstMeasureId: string
+  lineNumber: number
+  sectionTitle: string
+  baseRevision: symbol
+  trigger: HTMLElement
+  error?: string
+}
 
 const projectCodec = { decode: decodeProject, encode: encodeProject }
 const autosave = createLocalAutosave(() => window.localStorage, projectCodec)
@@ -95,6 +105,7 @@ export function App(): ReactElement {
   const [issues, setIssues] = useState<readonly Diagnostic[]>([])
   const [status, setStatus] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  const [copyDialog, setCopyDialog] = useState<CopyDialog | null>(null)
   const [importRead, setImportRead] = useState<ImportRead | null>(null)
   const [importIssues, setImportIssues] = useState<readonly Diagnostic[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -109,6 +120,10 @@ export function App(): ReactElement {
   const openProjectButton = useRef<HTMLButtonElement>(null)
   const projectFile = useRef<HTMLInputElement>(null)
   const confirmationDialog = useRef<HTMLDialogElement>(null)
+  const copyCountDialog = useRef<HTMLDialogElement>(null)
+  const copyCountInput = useRef<HTMLInputElement>(null)
+  const copyCountInputId = useId()
+  const copyCountErrorId = useId()
   const draftInstance = useRef(0)
   const draftTrigger = useRef<HTMLElement | null>(null)
   const selectedChordButton = useRef<HTMLButtonElement>(null)
@@ -152,6 +167,14 @@ export function App(): ReactElement {
     if (confirmation !== null) confirmationDialog.current?.showModal()
   }, [confirmation])
 
+  const isCopyDialogOpen = copyDialog !== null
+  useEffect(() => {
+    if (isCopyDialogOpen && copyCountDialog.current && !copyCountDialog.current.open) {
+      copyCountDialog.current.showModal()
+      copyCountInput.current?.focus()
+    }
+  }, [isCopyDialogOpen])
+
   useEffect(() => {
     if (!showPrintPreview && returnFromPrintPreview.current) {
       returnFromPrintPreview.current = false
@@ -175,13 +198,13 @@ export function App(): ReactElement {
   })
 
   useEffect(() => {
-    if (confirmation !== null) return
+    if (confirmation !== null || copyDialog !== null) return
     if (importRead?.kind === 'ready') finishImportRead(importRead.text)
     if (importRead?.kind === 'failed') {
       setImportRead(null)
       setImportIssues([{ code: 'project-file-read-failed', message: 'Não foi possível ler o arquivo selecionado.' }])
     }
-  }, [importRead, confirmation])
+  }, [importRead, confirmation, copyDialog])
 
   async function readImport(file: File) {
     const request = { kind: 'reading' } as const
@@ -224,6 +247,8 @@ export function App(): ReactElement {
 
   function installSession(update: SessionUpdate, message: string) {
     const { song } = update.session.current
+    copyCountDialog.current?.close()
+    setCopyDialog(null)
     setSessionUpdate(update)
     setMetadata(metadataFields(song))
     setFormula(formulaFields(song))
@@ -333,6 +358,8 @@ export function App(): ReactElement {
     const update = travelAndSave(session, direction, autosave)
     if (update.session === session) return
     const { song } = update.session.current
+    copyCountDialog.current?.close()
+    setCopyDialog(null)
     setSessionUpdate(update)
     setMetadata(metadataFields(song))
     setFormula(formulaFields(song))
@@ -410,7 +437,13 @@ export function App(): ReactElement {
     }
   }
 
-  function duplicateLine(sectionId: string, firstMeasureId: string, trigger: HTMLElement) {
+  function applyLineCopies(
+    sectionId: string,
+    firstMeasureId: string,
+    copies: number,
+    trigger: HTMLElement,
+    successStatus: string,
+  ) {
     if (hasPendingCopyBlocker) {
       setIssues([{
         code: 'pending-draft',
@@ -420,7 +453,7 @@ export function App(): ReactElement {
       }])
       return
     }
-    const prepared = prepareLineCopies(session, sectionId, firstMeasureId, 1, newId)
+    const prepared = prepareLineCopies(session, sectionId, firstMeasureId, copies, newId)
     processPreparation(prepared, next => {
       if (prepared.kind === 'prepared') {
         if (draft?.kind === 'text' && draft.revision === prepared.change.baseRevision && draft.sectionId === sectionId && reviewText === draft.initialText) {
@@ -444,9 +477,88 @@ export function App(): ReactElement {
           })
         }
       }
-      setStatus('Linha duplicada.')
+      setStatus(successStatus)
       if (trigger.isConnected) trigger.focus()
     }, trigger)
+  }
+
+  function duplicateLine(sectionId: string, firstMeasureId: string, trigger: HTMLElement) {
+    applyLineCopies(sectionId, firstMeasureId, 1, trigger, 'Linha duplicada.')
+  }
+
+  function openLineCopyDialog(sectionId: string, firstMeasureId: string, trigger: HTMLElement) {
+    if (hasPendingCopyBlocker) {
+      setIssues([{
+        code: 'pending-draft',
+        message: 'Aplique ou descarte o rascunho antes de copiar esta linha.',
+        sectionId,
+        measureId: firstMeasureId,
+      }])
+      return
+    }
+    const section = current.song.sections.find(item => item.id === sectionId)
+    const lineIndex = section ? measureLines(section.measures).findIndex(line => line[0].id === firstMeasureId) : -1
+    const sectionTitle = section && section.name.trim() !== '' ? section.name : 'Seção sem nome'
+    setIssues([])
+    setStatus('')
+    setCopyDialog({
+      sectionId,
+      firstMeasureId,
+      lineNumber: lineIndex >= 0 ? lineIndex + 1 : 1,
+      sectionTitle,
+      baseRevision: session.revision,
+      trigger,
+    })
+  }
+
+  function closeCopyDialog() {
+    copyCountDialog.current?.close()
+    const trigger = copyDialog?.trigger
+    setCopyDialog(null)
+    if (trigger?.isConnected) trigger.focus()
+  }
+
+  function submitCopyDialog() {
+    if (copyDialog === null) return
+    const { sectionId, firstMeasureId, baseRevision, trigger } = copyDialog
+    if (hasPendingCopyBlocker) {
+      copyCountDialog.current?.close()
+      setCopyDialog(null)
+      setIssues([{
+        code: 'pending-draft',
+        message: 'Aplique ou descarte o rascunho antes de copiar esta linha.',
+        sectionId,
+        measureId: firstMeasureId,
+      }])
+      return
+    }
+    if (baseRevision !== session.revision) {
+      copyCountDialog.current?.close()
+      setCopyDialog(null)
+      setIssues([{
+        code: 'stale-revision',
+        message: 'O mapa mudou. Reabra as ações da linha antes de copiar.',
+        sectionId,
+        measureId: firstMeasureId,
+      }])
+      return
+    }
+    const rawValue = copyCountInput.current?.value ?? ''
+    const copies = copyCountInput.current?.validity.badInput ? undefined : parseCopyCount(rawValue)
+    if (copies === undefined) {
+      setCopyDialog(open => open === null ? null : { ...open, error: copyCountErrorMessage })
+      copyCountInput.current?.focus()
+      return
+    }
+    copyCountDialog.current?.close()
+    setCopyDialog(null)
+    applyLineCopies(
+      sectionId,
+      firstMeasureId,
+      copies,
+      trigger,
+      copies === 1 ? '1 cópia da linha adicionada.' : `${copies} cópias da linha adicionadas.`,
+    )
   }
 
   function resetQuickEntry() {
@@ -499,7 +611,7 @@ export function App(): ReactElement {
           <button className="quiet-button" type="button" ref={openProjectButton} disabled={importRead !== null}
             onClick={() => projectFile.current?.click()}>Abrir JSON</button>
           <button className="quiet-button" type="button" onClick={exportCurrentProject}>Exportar JSON</button>
-          <button className="quiet-button" type="button" ref={printPreviewButton} disabled={importRead !== null || confirmation !== null}
+          <button className="quiet-button" type="button" ref={printPreviewButton} disabled={importRead !== null || confirmation !== null || copyDialog !== null}
             onClick={() => setShowPrintPreview(true)}>
             Prévia de impressão
           </button>
@@ -641,8 +753,57 @@ export function App(): ReactElement {
             if ((draft?.kind === 'section' && draft.section.id === sectionId) || (draft?.kind === 'text' && draft.sectionId === sectionId)) dismissDraft()
           }, trigger)}
           onDuplicateLine={duplicateLine}
+          onAddLineCopies={openLineCopyDialog}
           lineCopyBlockedReason={lineCopyBlockedReason} />
       </div>
+
+      {copyDialog !== null && (
+        <dialog
+          aria-labelledby="copy-count-heading"
+          ref={copyCountDialog}
+          onCancel={event => { event.preventDefault(); closeCopyDialog() }}
+        >
+          <h2 id="copy-count-heading">Adicionar cópias da linha</h2>
+          <p className="dialog-context">Linha {copyDialog.lineNumber} · {copyDialog.sectionTitle}</p>
+          <form
+            className="editor-fields"
+            noValidate
+            onSubmit={event => {
+              event.preventDefault()
+              submitCopyDialog()
+            }}
+          >
+            <label htmlFor={copyCountInputId}>Quantidade de cópias adicionais</label>
+            <input
+              id={copyCountInputId}
+              ref={copyCountInput}
+              type="number"
+              min={1}
+              max={maximumCopyCount}
+              step={1}
+              defaultValue=""
+              placeholder={`1 a ${maximumCopyCount}`}
+              autoFocus
+              aria-invalid={copyDialog.error !== undefined || undefined}
+              aria-describedby={copyDialog.error !== undefined ? copyCountErrorId : undefined}
+              onChange={() => {
+                if (copyDialog.error !== undefined) {
+                  setCopyDialog(open => open === null ? null : { ...open, error: undefined })
+                }
+              }}
+            />
+            {copyDialog.error && (
+              <p id={copyCountErrorId} className="draft-error" role="alert">
+                {copyDialog.error}
+              </p>
+            )}
+            <div className="form-actions">
+              <button className="quiet-button" type="button" onClick={closeCopyDialog}>Cancelar</button>
+              <button className="primary-button" type="submit">Adicionar cópias</button>
+            </div>
+          </form>
+        </dialog>
+      )}
 
       {confirmation !== null && (
         <dialog
