@@ -36,8 +36,17 @@ export function resolveRepeatSources(song: SongDocument): ReadonlyMap<string, re
 
 export function resolveRepeats(song: SongDocument): ReadonlyMap<string, readonly EffectiveChord[]> {
   const repeats = new Map<string, readonly EffectiveChord[]>()
-  for (const [id, chords] of resolveRepeatSources(song)) {
-    repeats.set(id, chords.map(effectiveChord))
+  const sequences = new WeakMap<readonly ChordEvent[], readonly EffectiveChord[]>()
+  for (const [id, source] of resolveRepeatSources(song)) {
+    let chords = sequences.get(source)
+    if (chords === undefined) {
+      chords = Object.freeze(source.map(({ symbol, duration }) => {
+        const chord = duration === undefined ? { symbol } : { symbol, duration: Object.freeze({ ...duration }) }
+        return Object.freeze(chord)
+      }))
+      sequences.set(source, chords)
+    }
+    repeats.set(id, chords)
   }
   return repeats
 }

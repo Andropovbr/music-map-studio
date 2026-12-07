@@ -164,6 +164,30 @@ test('não resolve repetição sem conteúdo efetivo no compasso anterior', () =
   )
 })
 
+test('compartilha uma sequência efetiva em uma cadeia longa de repetições', () => {
+  const symbols = Array.from({ length: 128 }, (_, index) => `C${index}`)
+  const chain = Array.from({ length: 1024 }, () => ['%'])
+  const song = makeSong([[symbols, ...chain], chain])
+  const repeats = resolveRepeats(song)
+  const [first] = repeats.values()
+
+  expect(repeats.size).toBe(2048)
+  expect(first).toEqual(symbols.map(symbol => ({ symbol })))
+  expect(new Set(repeats.values()).size).toBe(1)
+})
+
+test('protege acordes efetivos compartilhados sem congelar a duração de origem', () => {
+  const duration = { numerator: 1, denominator: 2 }
+  const song = makeSong([[[{ symbol: 'A', duration }, 'D'], ['%'], ['%']]])
+  const [first, second] = resolveRepeats(song).values()
+
+  expect(Reflect.set(first!, 0, { symbol: 'G' })).toBe(false)
+  expect(Reflect.set(first![0], 'symbol', 'G')).toBe(false)
+  expect(Reflect.set(first![0].duration!, 'numerator', 2)).toBe(false)
+  expect(Reflect.set(duration, 'numerator', 2)).toBe(true)
+  expect(second).toEqual([{ symbol: 'A', duration: half }, { symbol: 'D' }])
+})
+
 test('compara símbolos em ordem e durações exatas mantendo duração indefinida distinta', () => {
   const left = [{ symbol: 'A', duration: half }, { symbol: 'D' }]
 
