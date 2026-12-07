@@ -1,6 +1,7 @@
 import { useId, type ReactElement, type Ref } from 'react'
 import type { Project } from '../../application/document/project'
 import { formatDuration } from '../../domain/music/duration'
+import { measureLines } from '../../domain/music/song'
 
 export type SongMapProps = {
   project: Project
@@ -59,6 +60,7 @@ export function SongMap({
         const moreId = `${headingId}-more`
         const sectionAppearance = project.presentation.sections[section.id]
         const sectionTitle = section.name.trim() === '' ? 'Seção sem nome' : section.name
+        let measureCounter = 0
         return (
           <section className="map-section" key={section.id} aria-labelledby={headingId}>
             <header className="map-section-header">
@@ -86,37 +88,49 @@ export function SongMap({
               </div>
             </header>
             {section.annotation && <p className="section-annotation">{section.annotation}</p>}
-            <ol className="measures" role="list">
-              {section.measures.map((measure, measureIndex) => (
-                <li className="measure" key={measure.id} aria-label={`Compasso ${measureIndex + 1}`}>
-                  {measure.events.map((event, eventIndex) => {
-                    if (event.kind === 'repeat') {
-                      return <span className="repeat-symbol" key={event.id} role="img" aria-label="Repetição do compasso anterior">%</span>
-                    }
+            <div className="map-lines">
+              {measureLines(section.measures).map(line => {
+                const lineStart = measureCounter + 1
+                return (
+                  <div className="map-line" key={line[0].id}>
+                    <ol className="measures" role="list" start={lineStart}>
+                      {line.map(measure => {
+                        const measureIndex = measureCounter++
+                        return (
+                          <li className="measure" key={measure.id} aria-label={`Compasso ${measureIndex + 1}`}>
+                            {measure.events.map((event, eventIndex) => {
+                              if (event.kind === 'repeat') {
+                                return <span className="repeat-symbol" key={event.id} role="img" aria-label="Repetição do compasso anterior">%</span>
+                              }
 
-                    const chordPrefix = `${headingId}-${measureIndex}-${eventIndex}`
-                    const symbolId = `${chordPrefix}-symbol`
-                    const durationId = `${chordPrefix}-duration`
-                    const noteId = `${chordPrefix}-note`
-                    const appearance = project.presentation.chords[event.id]
-                    const style = { color: appearance?.color, fontWeight: appearance?.bold ? 700 : 500 }
-                    const content = <>
-                      <span className="chord-symbol" id={symbolId} style={{ textDecorationLine: appearance?.underline ? 'underline' : undefined }}>{event.symbol}</span>
-                      {event.duration === undefined
-                        ? <span id={durationId} className="visually-hidden">Duração indefinida</span>
-                        : <span id={durationId} className="chord-duration">{formatDuration(event.duration)} u</span>}
-                      {event.annotation && <span id={noteId} className="chord-annotation">{event.annotation}</span>}
-                    </>
-                    return onSelectChord
-                      ? <button className="chord" key={event.id} type="button" style={style} aria-labelledby={symbolId}
-                        aria-describedby={event.annotation ? `${durationId} ${noteId}` : durationId}
-                        ref={selectedChordId === event.id ? selectedChordButton : undefined}
-                        aria-pressed={selectedChordId === event.id} onClick={() => onSelectChord(event.id)}>{content}</button>
-                      : <span className="chord" key={event.id} style={style}>{content}</span>
-                  })}
-                </li>
-              ))}
-            </ol>
+                              const chordPrefix = `${headingId}-${measureIndex}-${eventIndex}`
+                              const symbolId = `${chordPrefix}-symbol`
+                              const durationId = `${chordPrefix}-duration`
+                              const noteId = `${chordPrefix}-note`
+                              const appearance = project.presentation.chords[event.id]
+                              const style = { color: appearance?.color, fontWeight: appearance?.bold ? 700 : 500 }
+                              const content = <>
+                                <span className="chord-symbol" id={symbolId} style={{ textDecorationLine: appearance?.underline ? 'underline' : undefined }}>{event.symbol}</span>
+                                {event.duration === undefined
+                                  ? <span id={durationId} className="visually-hidden">Duração indefinida</span>
+                                  : <span id={durationId} className="chord-duration">{formatDuration(event.duration)} u</span>}
+                                {event.annotation && <span id={noteId} className="chord-annotation">{event.annotation}</span>}
+                              </>
+                              return onSelectChord
+                                ? <button className="chord" key={event.id} type="button" style={style} aria-labelledby={symbolId}
+                                  aria-describedby={event.annotation ? `${durationId} ${noteId}` : durationId}
+                                  ref={selectedChordId === event.id ? selectedChordButton : undefined}
+                                  aria-pressed={selectedChordId === event.id} onClick={() => onSelectChord(event.id)}>{content}</button>
+                                : <span className="chord" key={event.id} style={style}>{content}</span>
+                            })}
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  </div>
+                )
+              })}
+            </div>
           </section>
         )
       })}

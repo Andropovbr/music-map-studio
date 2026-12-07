@@ -233,7 +233,11 @@ function materializeEvent(event: NotationEvent, allocate: AllocateId, oldEvent?:
 }
 
 function materializeMeasure(measure: NotationMeasure, allocate: AllocateId): Measure {
-  return { id: allocate('measure'), events: measure.events.map(event => materializeEvent(event, allocate)) }
+  return {
+    id: allocate('measure'),
+    events: measure.events.map(event => materializeEvent(event, allocate)),
+    ...(measure.lineBreakBefore ? { lineBreakBefore: true } : {}),
+  }
 }
 
 function eventPositions<T extends NotationEvent>(measures: readonly { events: readonly T[] }[]): EventPosition<T>[] {
@@ -601,6 +605,7 @@ function replaceSection(project: Project, section: Section, draft: NotationSecti
     return {
       id: previousIndex === undefined ? allocate('measure') : section.measures[previousIndex].id,
       events: measure.events.map((event, eventIndex) => materializeEvent(event, allocate, eventMatches[index].get(eventIndex))),
+      ...(measure.lineBreakBefore ? { lineBreakBefore: true } : {}),
     }
   })
   const possibleRepeatSources = possibleRepeatOrigins(section.measures, measures, previousMeasureByEvent, eventMatches, matchedEvents)

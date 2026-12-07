@@ -63,6 +63,23 @@ export function validateSong(song: SongDocument): readonly Diagnostic[] {
         path: `${sectionLocation.path}.measures[${measureIndex}]`,
       }
       checkDuplicateId(measure.id, measureIds, { ...measureLocation, path: `${measureLocation.path}.id` })
+      if (measure.lineBreakBefore !== undefined) {
+        if (measure.lineBreakBefore !== true) {
+          issues.push({
+            code: 'invalid-line-break',
+            message: 'A quebra de linha só pode usar o valor true.',
+            ...measureLocation,
+            path: `${measureLocation.path}.lineBreakBefore`,
+          })
+        } else if (measureIndex === 0) {
+          issues.push({
+            code: 'invalid-leading-line-break',
+            message: 'O primeiro compasso da seção não pode ter quebra de linha antes dele.',
+            ...measureLocation,
+            path: `${measureLocation.path}.lineBreakBefore`,
+          })
+        }
+      }
       if (measure.events.length === 0) {
         issues.push({ code: 'empty-measure', message: 'Adicione um acorde ou uma repetição ao compasso.', ...measureLocation })
         hasPredecessor = false

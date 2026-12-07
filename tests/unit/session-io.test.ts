@@ -270,3 +270,26 @@ describe('novo projeto', () => {
     expect(value(decodeProject(entries.get(storageKey)!))).toEqual(currentProject)
   })
 })
+
+describe('persistência local de quebras explícitas', () => {
+  it('recupera quebras explícitas válidas e rejeita marca no primeiro compasso', () => {
+    const song = makeSong([[['C'], ['%'], ['G']]])
+    const [section] = song.sections
+    const [m1, m2, m3] = section.measures
+    const withBreak = projectWithSong({
+      ...song,
+      sections: [{ ...section, measures: [m1, { ...m2, lineBreakBefore: true }, m3] }],
+    })
+    const { store } = memoryAutosave(encodeProject(withBreak))
+    expect(restoreSession(fallback, store).session.current).toEqual(withBreak)
+
+    const invalidBreak = projectWithSong({
+      ...song,
+      sections: [{ ...section, measures: [{ ...m1, lineBreakBefore: true }, m2, m3] }],
+    })
+    const invalidStore = memoryAutosave(encodeProject(invalidBreak)).store
+    const restored = restoreSession(fallback, invalidStore)
+    expect(restored.session.current).toEqual(fallback)
+    expect(restored.storageIssue).toMatchObject({ path: 'song.sections[0].measures[0].lineBreakBefore' })
+  })
+})

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { validateProject, type Project } from '../../src/application/document/project'
 import { buildCandidate, type ProjectEdit } from '../../src/application/editor/edits'
+import { moveMeasurePreservingLines, removeMeasurePreservingLines } from '../../src/domain/music/song'
 import type { ChordAppearance } from '../../src/domain/presentation/presentation'
 import { projectWithSong } from '../fixtures/project'
 import { makeSong } from '../fixtures/song'
@@ -432,4 +433,92 @@ test('preserva configurações de impressão herdadas', () => {
 
   expect(revised.printSettings).toEqual(settings)
   expect(validateProject(revised)).toEqual([])
+})
+
+test('preserva lineBreakBefore em insertSection e replaceSection', () => {
+  const song = makeSong([[['C'], ['G']]])
+  const [section] = song.sections
+  const [c, g] = section.measures
+  const project = freeze(projectWithSong(song))
+  const broken = { ...section, measures: [c, { ...g, lineBreakBefore: true as const }] }
+
+  const replaced = candidate(project, { kind: 'replaceSection', sectionId: section.id, section: broken })
+  expect(replaced.song.sections[0].measures[1].lineBreakBefore).toBe(true)
+
+  const inserted = candidate(project, {
+    kind: 'insertSection',
+    index: 1,
+    section: { id: 'bridge', name: 'Ponte', measures: [
+      { id: 'b1', events: [{ id: 'bc1', kind: 'chord', symbol: 'Am' }] },
+      { id: 'b2', events: [{ id: 'bc2', kind: 'chord', symbol: 'F' }], lineBreakBefore: true },
+    ] },
+  })
+  expect(inserted.song.sections[1].measures[1].lineBreakBefore).toBe(true)
+})
+
+test('mantém linhas válidas ao remover, esvaziar, reordenar e transferir compassos', () => {
+  const base = makeSong([[['A'], ['B'], ['C'], ['D'], ['E']], [['F']]])
+  const [introBase, chorus] = base.sections
+  const [a, b, c, d, e] = introBase.measures
+  const intro = {
+    ...introBase,
+    measures: [a, b, { ...c, lineBreakBefore: true as const }, d, { ...e, lineBreakBefore: true as const }],
+  }
+  const project = freeze(projectWithSong({ ...base, sections: [intro, chorus] }))
+
+  // Remover início da linha 2 (C) promove D para início da linha 2
+  const afterRemoveStart = removeMeasurePreservingLines(intro.measures, 2)
+  expect(afterRemoveStart).toEqual([a, b, { ...d, lineBreakBefore: true }, { ...e, lineBreakBefore: true }])
+
+  // Remover o único compasso restante da linha 2 (D) faz a linha desaparecer
+  const afterEmptyLine = removeMeasurePreservingLines(afterRemoveStart, 2)
+  expect(afterEmptyLine).toEqual([a, b, { ...e, lineBreakBefore: true }])
+
+  // Remover primeiro compasso da seção quando ele forma uma linha sozinho omite a marca do novo primeiro
+  const afterRemoveFirst = removeMeasurePreservingLines([a, { ...b, lineBreakBefore: true }], 0)
+  expect(afterRemoveFirst).toEqual([b])
+  expect(afterRemoveFirst[0]).not.toHaveProperty('lineBreakBefore')
+
+  // Reordenar preserva a distribuição das linhas nas posições existentes
+  const reordered = moveMeasurePreservingLines(intro.measures, 2, 1)
+  expect(reordered).toEqual([
+    a,
+    c,
+    { ...b, lineBreakBefore: true },
+    d,
+    { ...e, lineBreakBefore: true },
+  ])
+  expect(reordered[1]).not.toHaveProperty('lineBreakBefore')
+
+  // Transferir início de linha (C) para o fim de outra seção promove D e entra na última linha do destino
+  const transferred = candidate(project, {
+    kind: 'moveMeasure',
+    measureId: c.id,
+    toSectionId: chorus.id,
+    toIndex: chorus.measures.length,
+  })
+  expect(transferred.song.sections[0].measures).toEqual([
+    a,
+    b,
+    { ...d, lineBreakBefore: true },
+    { ...e, lineBreakBefore: true },
+  ])
+  expect(transferred.song.sections[1].measures).toEqual([chorus.measures[0], c])
+  expect(transferred.song.sections[1].measures[1]).not.toHaveProperty('lineBreakBefore')
+  expect(validateProject(transferred)).toEqual([])
+
+  // Reordenar na mesma seção via moveMeasure preserva a distribuição das linhas
+  const sameSectionMoved = candidate(project, {
+    kind: 'moveMeasure',
+    measureId: c.id,
+    toSectionId: intro.id,
+    toIndex: 1,
+  })
+  expect(sameSectionMoved.song.sections[0].measures).toEqual([
+    a,
+    c,
+    { ...b, lineBreakBefore: true },
+    d,
+    { ...e, lineBreakBefore: true },
+  ])
 })

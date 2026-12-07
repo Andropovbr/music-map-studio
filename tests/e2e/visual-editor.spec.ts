@@ -408,3 +408,46 @@ test('sincroniza_seletor_nativo_e_campo_hexadecimal_no_inspetor', async ({ page 
   await expect(hex).toHaveValue('#2266cc')
   await expect(picker).toHaveValue('#2266cc')
 })
+
+test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async ({ page }) => {
+  await addMap(page, '[Intro]\nA | D |\nF | G |\n[Ponte]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  await draft.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Antecipar compasso' }).click()
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+
+  const [b1, b2, b3, b4] = await Promise.all([1, 2, 3, 4].map(n => intro.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox()))
+  expect(Math.abs(b2!.y - b1!.y)).toBeLessThanOrEqual(1)
+  expect(b3!.y).toBeGreaterThan(b1!.y)
+  expect(Math.abs(b4!.y - b3!.y)).toBeLessThanOrEqual(1)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('F')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('D')
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  await draft.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Remover compasso' }).click()
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+
+  const [r1, r3] = await Promise.all([
+    intro.getByRole('listitem', { name: 'Compasso 1' }).boundingBox(),
+    intro.getByRole('listitem', { name: 'Compasso 3' }).boundingBox(),
+  ])
+  expect(r3!.y).toBeGreaterThan(r1!.y)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  await draft.getByRole('group', { name: 'Compasso 3' }).getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(ponte.getByRole('listitem')).toHaveCount(2)
+  const [p1, p2] = await Promise.all([
+    ponte.getByRole('listitem', { name: 'Compasso 1' }).boundingBox(),
+    ponte.getByRole('listitem', { name: 'Compasso 2' }).boundingBox(),
+  ])
+  expect(Math.abs(p2!.y - p1!.y)).toBeLessThanOrEqual(1)
+  expect(p2!.x).toBeGreaterThan(p1!.x)
+})

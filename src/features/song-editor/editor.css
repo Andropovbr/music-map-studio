@@ -536,6 +536,16 @@ button:disabled {
   box-shadow: 0 .2rem .5rem #24342b24;
 }
 
+.map-lines {
+  display: grid;
+  gap: .6rem;
+  min-inline-size: 0;
+}
+
+.map-line {
+  min-inline-size: 0;
+}
+
 .measures {
   display: flex;
   flex-wrap: wrap;

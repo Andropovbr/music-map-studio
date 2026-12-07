@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { parseDuration } from '../../src/domain/music/duration'
 import { resolveRepeats, sameEffectiveChords } from '../../src/domain/music/repeats'
-import { createSong } from '../../src/domain/music/song'
+import { createSong, measureLines, type Measure } from '../../src/domain/music/song'
 import { validateSong, validateTimeSignature } from '../../src/domain/music/validate-song'
 import { makeSong } from '../fixtures/song'
 
@@ -173,4 +173,54 @@ test('compara símbolos em ordem e durações exatas mantendo duração indefini
   expect(sameEffectiveChords(left, [{ symbol: 'A' }, { symbol: 'D' }])).toBe(false)
   expect(sameEffectiveChords(left, [{ symbol: 'A', duration: tiny }, { symbol: 'D' }])).toBe(false)
   expect(sameEffectiveChords(left, [{ symbol: 'A', duration: half }])).toBe(false)
+})
+
+test('agrupa compassos em linhas explícitas com measureLines', () => {
+  const [m1, m2, m3, m4] = makeSong([[['C'], ['%'], ['G'], ['Am']]]).sections[0].measures
+
+  expect(measureLines([])).toEqual([])
+  expect(measureLines([m1, m2, m3])).toEqual([[m1, m2, m3]])
+
+  const secondStart: Measure = { ...m2, lineBreakBefore: true }
+  const fourthStart: Measure = { ...m4, lineBreakBefore: true }
+  expect(measureLines([m1, secondStart, m3, fourthStart])).toEqual([
+    [m1],
+    [secondStart, m3],
+    [fourthStart],
+  ])
+
+  const nonCanonicalStart: Measure = { ...m1, lineBreakBefore: true }
+  expect(measureLines([nonCanonicalStart, m2])).toEqual([[nonCanonicalStart, m2]])
+})
+
+test('valida lineBreakBefore na posição canônica e rejeita valores inválidos', () => {
+  const base = makeSong([[['C'], ['%'], ['G']]])
+  const [section] = base.sections
+  const [m1, m2, m3] = section.measures
+
+  const valid = {
+    ...base,
+    sections: [{ ...section, measures: [m1, { ...m2, lineBreakBefore: true as const }, m3] }],
+  }
+  expect(validateSong(valid)).toEqual([])
+
+  const invalidLeading = {
+    ...base,
+    sections: [{ ...section, measures: [{ ...m1, lineBreakBefore: true as const }, m2, m3] }],
+  }
+  expect(validateSong(invalidLeading)).toMatchObject([{
+    sectionId: section.id,
+    measureId: m1.id,
+    path: 'song.sections[0].measures[0].lineBreakBefore',
+  }])
+
+  const invalidType = {
+    ...base,
+    sections: [{ ...section, measures: [m1, { ...m2, lineBreakBefore: false as unknown as true }, m3] }],
+  }
+  expect(validateSong(invalidType)).toMatchObject([{
+    sectionId: section.id,
+    measureId: m2.id,
+    path: 'song.sections[0].measures[1].lineBreakBefore',
+  }])
 })

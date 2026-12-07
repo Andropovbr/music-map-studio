@@ -458,3 +458,34 @@ test('arquivo_invalido_nao_interrompe_edicao_durante_leitura_atrasada', async ({
   await expect(title).toBeFocused()
   await expect(title).toHaveValue('Título pendente durante a leitura')
 })
+
+test('exporta_reimporta_e_preserva_quebras_explicitas_e_compatibilidade_v1', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await addMap(page, '[Intro]\nC |\n% | G |')
+  const exportedFile = testInfo.outputPath('mapa-com-quebra.json')
+  const exported = await exportProject(page, exportedFile)
+
+  expect(exported.schemaVersion).toBe(1)
+  expect(exported.song.sections[0]?.measures[0]).not.toHaveProperty('lineBreakBefore')
+  expect(exported.song.sections[0]?.measures[1]?.lineBreakBefore).toBe(true)
+  expect(exported.song.sections[0]?.measures[2]).not.toHaveProperty('lineBreakBefore')
+
+  await openProject(page, JSON.stringify(importedProject))
+  await page.getByRole('dialog', { name: 'Substituir o projeto?' }).getByRole('button', { name: 'Substituir projeto' }).click()
+  await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Projeto importado')
+
+  await openProject(page, await readFile(exportedFile, 'utf8'))
+  await page.getByRole('dialog', { name: 'Substituir o projeto?' }).getByRole('button', { name: 'Substituir projeto' }).click()
+  const intro = page.getByRole('region', { name: 'Intro' })
+  const [b1, b2, b3] = await Promise.all([
+    intro.getByRole('listitem', { name: 'Compasso 1' }).boundingBox(),
+    intro.getByRole('listitem', { name: 'Compasso 2' }).boundingBox(),
+    intro.getByRole('listitem', { name: 'Compasso 3' }).boundingBox(),
+  ])
+  expect(b2!.y).toBeGreaterThan(b1!.y)
+  expect(Math.abs(b3!.y - b2!.y)).toBeLessThanOrEqual(1)
+
+  const invalidText = (await readFile(exportedFile, 'utf8')).replace('"lineBreakBefore": true', '"lineBreakBefore": false')
+  await openProject(page, invalidText)
+  await expect(page.getByRole('alert')).toContainText('song.sections[0].measures[1].lineBreakBefore')
+})

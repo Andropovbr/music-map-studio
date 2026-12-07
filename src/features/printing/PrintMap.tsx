@@ -1,7 +1,7 @@
 import { useId, type CSSProperties, type ReactElement } from 'react'
 import type { Project } from '../../application/document/project'
 import { formatDuration } from '../../domain/music/duration'
-import type { Measure } from '../../domain/music/song'
+import { measureLines, type Measure } from '../../domain/music/song'
 import type { ChordAppearance } from '../../domain/presentation/presentation'
 import './print.css'
 
@@ -65,19 +65,34 @@ export function PrintMap({ project }: { project: Project }): ReactElement {
         </header>
         {song.sections.map((section, index) => {
           const headingId = `${idPrefix}-${index}`
-          const [firstMeasure, ...remainingMeasures] = section.measures
+          const lines = measureLines(section.measures)
+          const sectionTitle = section.name.trim() === '' ? 'Seção sem nome' : section.name
+          const heading = (
+            <>
+              <h3 id={headingId} style={appearanceStyle(presentation.sections[section.id], colorMode === 'monochrome')}>
+                {sectionTitle}
+              </h3>
+              {section.annotation && <p className="print-annotation">{section.annotation}</p>}
+            </>
+          )
+          let measureCounter = 0
           return (
             <section className="print-section" key={section.id} aria-labelledby={headingId}>
-              <div className="print-section-start">
-                <h3 id={headingId} style={appearanceStyle(presentation.sections[section.id], colorMode === 'monochrome')}>
-                  {section.name.trim() === '' ? 'Seção sem nome' : section.name}
-                </h3>
-                {section.annotation && <p className="print-annotation">{section.annotation}</p>}
-                {firstMeasure && <PrintMeasure measure={firstMeasure} index={0} project={project} />}
-              </div>
-              {remainingMeasures.map((measure, measureIndex) => (
-                <PrintMeasure key={measure.id} measure={measure} index={measureIndex + 1} project={project} />
-              ))}
+              {lines.length === 0 ? (
+                <div className="print-section-start">{heading}</div>
+              ) : (
+                lines.map((line, lineIndex) => {
+                  const isFirstLine = lineIndex === 0
+                  return (
+                    <div className={isFirstLine ? 'print-line print-section-start' : 'print-line'} key={line[0].id}>
+                      {isFirstLine && heading}
+                      {line.map(measure => (
+                        <PrintMeasure key={measure.id} measure={measure} index={measureCounter++} project={project} />
+                      ))}
+                    </div>
+                  )
+                })
+              )}
             </section>
           )
         })}

@@ -35,7 +35,19 @@
 }
 
 .print-section-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   break-inside: avoid;
+}
+
+.print-section-start > h3,
+.print-section-start > .print-annotation {
+  flex: 0 0 100%;
+}
+
+.print-line + .print-line {
+  margin-block-start: 1mm;
 }
 
 .print-section h3 {

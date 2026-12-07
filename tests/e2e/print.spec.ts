@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 import type { Project } from '../../src/application/document/project'
 import type { Measure } from '../../src/domain/music/song'
@@ -256,4 +257,171 @@ test('pagina_anotacao_maior_que_a_folha_sem_isolar_o_titulo', async ({ page, bro
     path: testInfo.outputPath('mapa-a4-anotacao-longa.pdf'), preferCSSPageSize: true, printBackground: true,
   })
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(4)
+})
+
+function readPdfObjects(pdf: Buffer) {
+  const raw = pdf.toString('latin1')
+  const objects = new Map<string, string>()
+  for (const match of raw.matchAll(/(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g)) {
+    objects.set(match[1]!, match[2]!)
+  }
+  return objects
+}
+
+function readStream(body: string): string {
+  const match = body.match(/stream\r?\n([\s\S]*?)\r?\nendstream/)
+  if (!match) return ''
+  const bytes = Buffer.from(match[1]!, 'latin1')
+  try {
+    return inflateSync(bytes).toString('latin1')
+  } catch {
+    return match[1]!
+  }
+}
+
+function parseToUnicodeMap(cmap: string): Map<number, string> {
+  const map = new Map<number, string>()
+  for (const block of cmap.matchAll(/beginbfchar\s*([\s\S]*?)\s*endbfchar/g)) {
+    for (const entry of block[1]!.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+      const code = Number.parseInt(entry[1]!, 16)
+      const chars = entry[2]!.match(/.{4}/g)?.map(hex => String.fromCharCode(Number.parseInt(hex, 16))).join('') ?? ''
+      map.set(code, chars)
+    }
+  }
+  for (const block of cmap.matchAll(/beginbfrange\s*([\s\S]*?)\s*endbfrange/g)) {
+    for (const entry of block[1]!.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+      const start = Number.parseInt(entry[1]!, 16)
+      const end = Number.parseInt(entry[2]!, 16)
+      let target = Number.parseInt(entry[3]!, 16)
+      for (let code = start; code <= end; code++, target++) {
+        map.set(code, String.fromCharCode(target))
+      }
+    }
+  }
+  return map
+}
+
+function extractPdfPagesText(pdf: Buffer): string[] {
+  const objects = readPdfObjects(pdf)
+  const cmaps = new Map<string, Map<number, string>>()
+  for (const [id, body] of objects) {
+    const ref = body.match(/\/ToUnicode\s+(\d+)\s+0\s+R/)
+    if (ref) cmaps.set(id, parseToUnicodeMap(readStream(objects.get(ref[1]!) ?? '')))
+  }
+
+  const pages: string[] = []
+  for (const body of objects.values()) {
+    if (!/\/Type\s*\/Page\b/.test(body)) continue
+    const fontSection = body.match(/\/Font\s*<<([\s\S]*?)>>/)?.[1] ?? ''
+    const pageFonts = new Map<string, Map<number, string>>()
+    for (const fontRef of fontSection.matchAll(/\/(\S+)\s+(\d+)\s+0\s+R/g)) {
+      const map = cmaps.get(fontRef[2]!)
+      if (map) pageFonts.set(fontRef[1]!, map)
+    }
+    const contentRef = body.match(/\/Contents\s+(\d+)\s+0\s+R/)?.[1]
+    const content = contentRef ? readStream(objects.get(contentRef) ?? '') : ''
+    let activeMap = new Map<number, string>()
+    let text = ''
+    for (const token of content.matchAll(/\/(\S+)\s+[\d.]+\s+Tf|\[([\s\S]*?)\]\s*TJ|<([0-9A-Fa-f]+)>\s*Tj/g)) {
+      if (token[1]) {
+        activeMap = pageFonts.get(token[1]) ?? activeMap
+      } else {
+        const hexSource = token[2] ?? `<${token[3]}>`
+        for (const hex of hexSource.matchAll(/<([0-9A-Fa-f]+)>/g)) {
+          for (const glyph of hex[1]!.match(/.{4}/g) ?? []) {
+            text += activeMap.get(Number.parseInt(glyph, 16)) ?? ''
+          }
+        }
+      }
+    }
+    pages.push(text)
+  }
+  return pages
+}
+
+test('preserva_quebras_explicitas_na_previa_e_no_pdf_a4_multipagina', async ({ page, browserName }, testInfo) => {
+  const measures: Measure[] = [
+    { id: 'm1', events: [{ id: 'c1', kind: 'chord', symbol: 'C' }] },
+    { id: 'm2', events: [{ id: 'c2', kind: 'chord', symbol: 'Dm' }] },
+    { id: 'm3', events: [{ id: 'c3', kind: 'repeat' }], lineBreakBefore: true },
+    { id: 'm4', events: [{ id: 'c4', kind: 'chord', symbol: 'G' }] },
+  ]
+  const longAnnotation = Array.from({ length: 10 }, (_, line) => `Nota ${line + 1}`).join('\n')
+  const longLineMeasures: Measure[] = [
+    ...Array.from({ length: 80 }, (_, index) => ({
+      id: `long-m-${index}`,
+      events: [{ id: `long-c-${index}`, kind: 'chord' as const, symbol: `D${index}`, annotation: index % 6 === 0 ? longAnnotation : undefined }],
+    })),
+    { id: 'final-m', events: [{ id: 'final-c', kind: 'chord', symbol: 'Am7' }], lineBreakBefore: true },
+  ]
+  const lineProject: Project = {
+    ...project,
+    presentation: { chords: {}, sections: {} },
+    song: {
+      id: 'line-print-song',
+      title: 'Mapa com quebras',
+      timeSignature: { numerator: 4, denominator: 4 },
+      sections: [
+        { id: 'intro', name: 'Intro', measures },
+        { id: 'refrao', name: 'Refrão', measures: longLineMeasures },
+      ],
+    },
+  }
+
+  await openProject(page, lineProject)
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+
+  const paper = page.getByRole('article', { name: 'Mapa para impressão' })
+  const intro = paper.getByRole('region', { name: 'Intro' })
+  const p1 = await intro.getByRole('group', { name: 'Compasso 1' }).boundingBox()
+  const p2 = await intro.getByRole('group', { name: 'Compasso 2' }).boundingBox()
+  const p3 = await intro.getByRole('group', { name: 'Compasso 3' }).boundingBox()
+  const p4 = await intro.getByRole('group', { name: 'Compasso 4' }).boundingBox()
+  expect(Math.abs(p2!.y - p1!.y)).toBeLessThanOrEqual(1)
+  expect(p2!.x).toBeGreaterThan(p1!.x)
+  expect(p3!.y).toBeGreaterThan(p1!.y)
+  expect(Math.abs(p4!.y - p3!.y)).toBeLessThanOrEqual(1)
+  expect(p4!.x).toBeGreaterThan(p3!.x)
+
+  const refrao = paper.getByRole('region', { name: 'Refrão' })
+  const lastBeforeBreak = await refrao.getByRole('group', { name: 'Compasso 80' }).boundingBox()
+  const afterBreak = await refrao.getByRole('group', { name: 'Compasso 81' }).boundingBox()
+  expect(afterBreak!.y).toBeGreaterThan(lastBeforeBreak!.y)
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(paper).toBeVisible()
+  await expect(paper.getByRole('button')).toHaveCount(0)
+  for (const label of ['Editar visualmente', 'Editar texto', 'Mais opções']) {
+    const matches = page.getByText(label)
+    await expect(matches).toHaveCount(2)
+    await expect(matches.nth(0)).toBeHidden()
+    await expect(matches.nth(1)).toBeHidden()
+  }
+  await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Voltar ao editor' })).toBeHidden()
+
+  if (browserName === 'chromium') {
+    const pdfPath = testInfo.outputPath('mapa-a4-quebras-explicitas.pdf')
+    const pdf = await page.pdf({
+      path: pdfPath,
+      preferCSSPageSize: true,
+      printBackground: true,
+    })
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    const pagesText = extractPdfPagesText(pdf)
+    expect(pagesText.length).toBeGreaterThan(1)
+    const combinedText = pagesText.join('\n')
+    expect(combinedText).toContain('Mapa com quebras')
+    expect(combinedText).toContain('Intro')
+    expect(combinedText).toContain('Refrão')
+    expect(combinedText).toContain('D0')
+    expect(combinedText).toContain('D79')
+    expect(combinedText).toContain('Am7')
+    expect(combinedText).not.toContain('Editar visualmente')
+    expect(combinedText).not.toContain('Editar texto')
+    expect(combinedText).not.toContain('Mais opções')
+    expect(combinedText).not.toContain('Imprimir')
+    expect(combinedText).not.toContain('Voltar ao editor')
+    expect(combinedText).not.toContain('Exportar JSON')
+  }
 })

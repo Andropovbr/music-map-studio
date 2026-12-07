@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { applyPrepared, createSession, redo, undo, type Preparation } from '../../src/application/editor/revisions'
 import { prepareTextEdit, sectionToEditText } from '../../src/application/editor/text-edit'
 import type { Result } from '../../src/domain/music/diagnostics'
+import { resolveRepeats } from '../../src/domain/music/repeats'
 import { createAppearanceMap } from '../../src/domain/presentation/presentation'
 import { projectWithSong } from '../fixtures/project'
 import { makeSong } from '../fixtures/song'
@@ -634,4 +635,69 @@ test('propaga erros de sintaxe e exige uma única seção na revisão', () => {
   expect(sectionToEditText(session.current, 'ausente')).toMatchObject({
     ok: false, issues: [{ code: 'section-not-found', sectionId: 'ausente' }],
   })
+})
+
+test('reedição só de quebra preserva IDs, anotações, estilos, ordem e conteúdo efetivo em segmentos repetidos', () => {
+  const song = makeSong([[
+    [{ symbol: 'C', annotation: 'Primeira' }],
+    ['%'],
+    [{ symbol: 'C', annotation: 'Segunda' }],
+    ['%'],
+  ]])
+  const [section] = song.sections
+  const [m1, m2, m3, m4] = section.measures
+  const [c1] = m1.events
+  const [c2] = m3.events
+  const session = createSession({
+    ...projectWithSong(song),
+    presentation: {
+      chords: createAppearanceMap({
+        [c1.id]: { bold: true },
+        [c2.id]: { color: '#ff0000', underline: true },
+      }),
+      sections: createAppearanceMap({ [section.id]: { color: '#006644' } }),
+    },
+  })
+  const expectedRepeats = [...resolveRepeats(session.current.song)]
+  const target = { kind: 'section', sectionId: section.id } as const
+
+  const change = prepared(prepareTextEdit(
+    session,
+    target,
+    '[Seção 1]\nC |\n% | C |\n% |',
+    () => { throw new Error('Reedição só de quebra não deve alocar IDs.') },
+  ))
+  expect(change.losses).toEqual([])
+  expect(change.repeatImpacts).toEqual([])
+
+  const edited = value(applyPrepared(session, change, false))
+  expect(edited.current.song.sections[0].measures).toEqual([
+    m1,
+    { ...m2, lineBreakBefore: true },
+    m3,
+    { ...m4, lineBreakBefore: true },
+  ])
+  expect(edited.current.presentation).toEqual(session.current.presentation)
+  expect([...resolveRepeats(edited.current.song)]).toEqual(expectedRepeats)
+  expect(value(sectionToEditText(edited.current, section.id))).toBe('[Seção 1]\nC |\n% | C |\n% |')
+  expect(prepareTextEdit(edited, target, '[Seção 1]\r\n\r\nC |\r% | C |\n% |', idGenerator())).toEqual({ kind: 'unchanged' })
+
+  const undone = undo(edited)
+  expect(undone.current).toEqual(session.current)
+  expect(redo(undone).current).toEqual(edited.current)
+})
+
+test('entrada rápida materializa quebras explícitas ao adicionar seção', () => {
+  const session = createSession(projectWithSong(makeSong([])))
+  const change = prepared(prepareTextEdit(session, { kind: 'append' }, '[Intro]\nC |\n% | G |', idGenerator()))
+  const edited = value(applyPrepared(session, change, false))
+  const [intro] = edited.current.song.sections
+
+  expect(intro.measures).toMatchObject([
+    { events: [{ symbol: 'C' }] },
+    { events: [{ kind: 'repeat' }], lineBreakBefore: true },
+    { events: [{ symbol: 'G' }] },
+  ])
+  expect(intro.measures[0]).not.toHaveProperty('lineBreakBefore')
+  expect(intro.measures[2]).not.toHaveProperty('lineBreakBefore')
 })

@@ -1,6 +1,12 @@
 import { useId, useState, type ReactElement } from 'react'
 import type { Diagnostic } from '../../domain/music/diagnostics'
-import type { Measure, MeasureEvent, Section } from '../../domain/music/song'
+import {
+  moveMeasurePreservingLines,
+  removeMeasurePreservingLines,
+  type Measure,
+  type MeasureEvent,
+  type Section,
+} from '../../domain/music/song'
 
 export type SectionDraftProps = {
   section: Section
@@ -102,11 +108,11 @@ export function SectionDraft({ section, issues, destinationSections = [], onAppl
               </div>
               <div className="form-actions compact-actions measure-actions">
                 <button className="quiet-button" type="button" disabled={measureIndex === 0}
-                  onClick={() => changeMeasures(moveItem(draft.measures, measureIndex, measureIndex - 1))}>Antecipar compasso</button>
+                  onClick={() => changeMeasures(moveMeasurePreservingLines(draft.measures, measureIndex, measureIndex - 1))}>Antecipar compasso</button>
                 <button className="quiet-button" type="button" disabled={measureIndex === draft.measures.length - 1}
-                  onClick={() => changeMeasures(moveItem(draft.measures, measureIndex, measureIndex + 1))}>Adiar compasso</button>
+                  onClick={() => changeMeasures(moveMeasurePreservingLines(draft.measures, measureIndex, measureIndex + 1))}>Adiar compasso</button>
                 <button className="quiet-button" type="button" onClick={() => {
-                  changeMeasures(draft.measures.filter(item => item !== measure))
+                  changeMeasures(removeMeasurePreservingLines(draft.measures, measureIndex))
                 }}>Remover compasso</button>
               </div>
               {availableSections.length > 0 && <label className="measure-destination">
