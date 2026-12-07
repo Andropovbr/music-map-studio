@@ -3,11 +3,11 @@ import type { Diagnostic } from '../../domain/music/diagnostics'
 import type { Duration } from '../../domain/music/duration'
 import {
   moveMeasurePreservingLines,
-  removeMeasurePreservingLines,
   type Measure,
   type MeasureEvent,
   type Section,
 } from '../../domain/music/song'
+import { removeDraftMeasure } from './section-draft-state'
 
 export type SectionDraftProps = {
   section: Section
@@ -58,7 +58,7 @@ export function SectionDraft({
 }: SectionDraftProps): ReactElement {
   const [confirmedSection, setConfirmedSection] = useState(section)
   const [draft, setDraft] = useState(section)
-  const [destinations, setDestinations] = useState(() => new Map<string, string>())
+  const [destinations, setDestinations] = useState<ReadonlyMap<string, string>>(() => new Map())
   const titleId = useId()
   const errorId = useId()
   const availableSections = destinationSections.filter(item => item.id !== section.id)
@@ -177,8 +177,10 @@ export function SectionDraft({
                         onClick={event => moveMeasure(event.currentTarget, measureIndex, measureIndex + 1)}>Adiar compasso</button>
                       <button className="quiet-button" type="button" onClick={event => {
                         const form = event.currentTarget.form
-                        const nextMeasures = removeMeasurePreservingLines(draft.measures, measureIndex)
+                        const { measures: nextMeasures, destinations: nextDestinations } =
+                          removeDraftMeasure(draft.measures, destinations, measureIndex)
                         changeMeasures(nextMeasures)
+                        setDestinations(nextDestinations)
                         requestAnimationFrame(() => {
                           if (!form?.isConnected) return
                           const targetIndex = Math.min(measureIndex, nextMeasures.length - 1)

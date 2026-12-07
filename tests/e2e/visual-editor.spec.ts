@@ -452,6 +452,13 @@ test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async
   const measure3Transfer = draft.getByRole('group', { name: 'Compasso 3' })
   await measure3Transfer.getByText('Ações do compasso').click()
   await measure3Transfer.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+
+  await draft.getByRole('button', { name: 'Adicionar compasso' }).click()
+  const extraMeasure = draft.getByRole('group', { name: 'Compasso 4' })
+  await extraMeasure.getByText('Ações do compasso').click()
+  await extraMeasure.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  await extraMeasure.getByRole('button', { name: 'Remover compasso' }).click()
+
   await draft.getByRole('button', { name: 'Aplicar seção' }).click()
 
   await expect(intro.getByRole('listitem')).toHaveCount(2)
@@ -619,6 +626,35 @@ test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_de
   await expect(intro.getByRole('button', { name: 'Duplicar linha' })).toBeEnabled()
   await intro.getByRole('button', { name: 'Duplicar linha' }).click()
   await expect(intro.getByRole('listitem')).toHaveCount(4)
+})
+
+test('reativa_duplicacao_ao_remover_compasso_novo_com_transferencia_pendente', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Ponte]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+  const lineActions = intro.getByText('Ações da linha').first()
+  const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  await draft.getByRole('button', { name: 'Adicionar compasso' }).click()
+  const newMeasure = draft.getByRole('group', { name: 'Compasso 2' })
+  await newMeasure.getByText('Ações do compasso').click()
+  await newMeasure.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+
+  await lineActions.click()
+  await expect(duplicate).toBeDisabled()
+  await lineActions.click()
+  await newMeasure.getByRole('button', { name: 'Remover compasso' }).click()
+  await expect(newMeasure).toHaveCount(0)
+
+  await lineActions.click()
+  await expect(duplicate).toBeEnabled()
+  await duplicate.click()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('C')
+  await expect(ponte.getByRole('listitem')).toHaveCount(1)
+  await expect(draft).toBeVisible()
 })
 
 test('permite_copiar_com_editor_aberto_sem_mudancas_e_atualiza_revisao', async ({ page }) => {
