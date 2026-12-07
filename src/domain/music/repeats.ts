@@ -1,14 +1,22 @@
 import { scaleDuration, type Duration } from './duration'
-import type { SongDocument } from './song'
+import type { ChordEvent, SongDocument } from './song'
 
 export type EffectiveChord = Readonly<{
   symbol: string
   duration?: Duration
 }>
 
-export function resolveRepeats(song: SongDocument): ReadonlyMap<string, readonly EffectiveChord[]> {
-  const repeats = new Map<string, readonly EffectiveChord[]>()
-  let previous: readonly EffectiveChord[] | undefined
+export function effectiveChord(chord: ChordEvent): EffectiveChord {
+  return chord.duration === undefined ? { symbol: chord.symbol } : { symbol: chord.symbol, duration: chord.duration }
+}
+
+/**
+ * Resolve cada repetição `%` em ordem global para os eventos explícitos de origem,
+ * preservando anotações e IDs necessários ao copiar linhas sem alterar `resolveRepeats`.
+ */
+export function resolveRepeatSources(song: SongDocument): ReadonlyMap<string, readonly ChordEvent[]> {
+  const repeats = new Map<string, readonly ChordEvent[]>()
+  let previous: readonly ChordEvent[] | undefined
 
   for (const section of song.sections) {
     for (const measure of section.measures) {
@@ -16,15 +24,21 @@ export function resolveRepeats(song: SongDocument): ReadonlyMap<string, readonly
       if (measure.events.length === 1 && first.kind === 'repeat') {
         if (previous !== undefined) repeats.set(first.id, previous)
       } else if (measure.events.length > 0 && measure.events.every(event => event.kind === 'chord')) {
-        previous = measure.events.map(({ symbol, duration }) =>
-          duration === undefined ? { symbol } : { symbol, duration },
-        )
+        previous = measure.events
       } else {
         previous = undefined
       }
     }
   }
 
+  return repeats
+}
+
+export function resolveRepeats(song: SongDocument): ReadonlyMap<string, readonly EffectiveChord[]> {
+  const repeats = new Map<string, readonly EffectiveChord[]>()
+  for (const [id, chords] of resolveRepeatSources(song)) {
+    repeats.set(id, chords.map(effectiveChord))
+  }
   return repeats
 }
 

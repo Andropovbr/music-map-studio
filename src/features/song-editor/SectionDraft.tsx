@@ -1,5 +1,6 @@
-import { useId, useState, type ReactElement } from 'react'
+import { useEffect, useId, useState, type ReactElement } from 'react'
 import type { Diagnostic } from '../../domain/music/diagnostics'
+import type { Duration } from '../../domain/music/duration'
 import {
   moveMeasurePreservingLines,
   removeMeasurePreservingLines,
@@ -12,11 +13,38 @@ export type SectionDraftProps = {
   section: Section
   issues: readonly Diagnostic[]
   destinationSections?: readonly Section[]
+  onDirtyChange?: (dirty: boolean) => void
   onApply: (draft: Section, transfers: readonly MeasureTransfer[], trigger: HTMLElement | null) => void
   onCancel: () => void
 }
 
 export type MeasureTransfer = { measureId: string; toSectionId: string }
+
+function sameDuration(left: Duration | undefined, right: Duration | undefined): boolean {
+  return left?.numerator === right?.numerator && left?.denominator === right?.denominator
+}
+
+function sameEvent(left: MeasureEvent, right: MeasureEvent): boolean {
+  if (left.id !== right.id || left.kind !== right.kind) return false
+  if (left.kind === 'repeat' || right.kind === 'repeat') return left.kind === right.kind
+  return left.symbol === right.symbol
+    && left.annotation === right.annotation
+    && sameDuration(left.duration, right.duration)
+}
+
+function sameSectionContent(left: Section, right: Section): boolean {
+  return left.id === right.id
+    && left.name === right.name
+    && left.annotation === right.annotation
+    && left.measures.length === right.measures.length
+    && left.measures.every((measure, index) => {
+      const other = right.measures[index]
+      return measure.id === other.id
+        && measure.lineBreakBefore === other.lineBreakBefore
+        && measure.events.length === other.events.length
+        && measure.events.every((event, eventIndex) => sameEvent(event, other.events[eventIndex]))
+    })
+}
 
 function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
   const reordered = items.slice()
@@ -25,12 +53,26 @@ function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
   return reordered
 }
 
-export function SectionDraft({ section, issues, destinationSections = [], onApply, onCancel }: SectionDraftProps): ReactElement {
+export function SectionDraft({
+  section, issues, destinationSections = [], onDirtyChange, onApply, onCancel,
+}: SectionDraftProps): ReactElement {
+  const [confirmedSection, setConfirmedSection] = useState(section)
   const [draft, setDraft] = useState(section)
   const [destinations, setDestinations] = useState(() => new Map<string, string>())
   const titleId = useId()
   const errorId = useId()
   const availableSections = destinationSections.filter(item => item.id !== section.id)
+
+  if (confirmedSection !== section) {
+    setConfirmedSection(section)
+    setDraft(section)
+    setDestinations(new Map())
+  }
+
+  const dirty = destinations.size > 0 || !sameSectionContent(draft, section)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   function changeMeasure(id: string, events: readonly MeasureEvent[]) {
     setDraft(previous => ({

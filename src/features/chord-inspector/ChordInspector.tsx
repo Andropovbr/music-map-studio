@@ -1,4 +1,4 @@
-import { useId, useState, type ReactElement } from 'react'
+import { useEffect, useId, useState, type ReactElement } from 'react'
 import type { Diagnostic } from '../../domain/music/diagnostics'
 import { formatDuration, parseDuration } from '../../domain/music/duration'
 import type { ChordEvent } from '../../domain/music/song'
@@ -8,6 +8,7 @@ export type ChordInspectorProps = {
   chord: ChordEvent
   appearance?: ChordAppearance
   hidden?: boolean
+  onDirtyChange?: (dirty: boolean) => void
   onApply: (chord: ChordEvent, appearance: ChordAppearance | null) => void
   onInvalid?: (issue: Diagnostic) => void
   onClose?: () => void
@@ -24,7 +25,9 @@ function fieldsFor(chord: ChordEvent, appearance?: ChordAppearance) {
   }
 }
 
-export function ChordInspector({ chord, appearance, hidden, onApply, onInvalid, onClose }: ChordInspectorProps): ReactElement {
+export function ChordInspector({
+  chord, appearance, hidden, onDirtyChange, onApply, onInvalid, onClose,
+}: ChordInspectorProps): ReactElement {
   const headingId = useId()
   const colorId = useId()
   const confirmedFields = fieldsFor(chord, appearance)
@@ -39,6 +42,16 @@ export function ChordInspector({ chord, appearance, hidden, onApply, onInvalid, 
   const { fields } = form
   const trimmedColor = fields.color.trim()
   const pickerColor = /^#[0-9a-f]{6}$/i.test(trimmedColor) ? trimmedColor.toLowerCase() : '#000000'
+  const dirty = fields.symbol !== confirmedFields.symbol
+    || fields.duration !== confirmedFields.duration
+    || fields.annotation !== confirmedFields.annotation
+    || fields.color !== confirmedFields.color
+    || fields.bold !== confirmedFields.bold
+    || fields.underline !== confirmedFields.underline
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   function setFields(next: typeof fields) {
     setForm({ confirmedKey, fields: next })

@@ -199,10 +199,10 @@ function matchSequence(
   return matches
 }
 
-type IdKind = 'section' | 'measure' | NotationEvent['kind']
-type AllocateId = (kind: IdKind) => string
+export type IdKind = 'section' | 'measure' | NotationEvent['kind']
+export type AllocateId = (kind: IdKind) => string
 
-function idAllocator(project: Project, newId: () => string) {
+export function idAllocator(project: Project, newId: () => string) {
   const used: Record<IdKind, Set<string>> = {
     section: new Set(), measure: new Set(), chord: new Set(), repeat: new Set(),
   }

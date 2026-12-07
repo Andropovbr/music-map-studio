@@ -12,6 +12,8 @@ export type SongMapProps = {
   onReviewSection?: (sectionId: string, trigger: HTMLButtonElement) => void
   onMoveSection?: (sectionId: string, toIndex: number, trigger: HTMLButtonElement) => void
   onRemoveSection?: (sectionId: string, trigger: HTMLButtonElement) => void
+  onDuplicateLine?: (sectionId: string, firstMeasureId: string, trigger: HTMLElement) => void
+  lineCopyBlockedReason?: string
 }
 
 const unitNames: Readonly<Record<number, string>> = {
@@ -25,6 +27,7 @@ const unitNames: Readonly<Record<number, string>> = {
 
 export function SongMap({
   project, onSelectChord, selectedChordId, selectedChordButton, onEditSection, onReviewSection, onMoveSection, onRemoveSection,
+  onDuplicateLine, lineCopyBlockedReason,
 }: SongMapProps): ReactElement {
   const idPrefix = useId()
   const { artist, key, sections, timeSignature, title } = project.song
@@ -89,8 +92,11 @@ export function SongMap({
             </header>
             {section.annotation && <p className="section-annotation">{section.annotation}</p>}
             <div className="map-lines">
-              {measureLines(section.measures).map(line => {
+              {measureLines(section.measures).map((line, lineIndex) => {
                 const lineStart = measureCounter + 1
+                const lineActionsId = `${headingId}-line-${lineIndex}-actions`
+                const lineBlockedId = `${headingId}-line-${lineIndex}-blocked`
+                const copyBlocked = Boolean(lineCopyBlockedReason)
                 return (
                   <div className="map-line" key={line[0].id}>
                     <ol className="measures" role="list" start={lineStart}>
@@ -127,6 +133,31 @@ export function SongMap({
                         )
                       })}
                     </ol>
+                    {onDuplicateLine && <details className="map-line-actions">
+                      <summary
+                        id={lineActionsId}
+                        aria-label={`Ações da linha ${lineIndex + 1} · ${sectionTitle}`}
+                        aria-describedby={copyBlocked ? lineBlockedId : undefined}
+                      >
+                        Ações da linha
+                      </summary>
+                      <div className="map-line-menu">
+                        {lineCopyBlockedReason && <p className="map-line-note" id={lineBlockedId}>{lineCopyBlockedReason}</p>}
+                        <button
+                          type="button"
+                          disabled={copyBlocked}
+                          aria-describedby={copyBlocked ? lineBlockedId : undefined}
+                          onClick={event => {
+                            const details = event.currentTarget.closest('details')
+                            const summary = details?.querySelector('summary') ?? event.currentTarget
+                            if (details && !copyBlocked) details.open = false
+                            onDuplicateLine(section.id, line[0].id, summary)
+                          }}
+                        >
+                          Duplicar linha
+                        </button>
+                      </div>
+                    </details>}
                   </div>
                 )
               })}

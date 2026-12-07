@@ -501,7 +501,7 @@ button:disabled {
   margin-block-end: .5rem;
 }
 
-.map-section-actions button, .map-section-actions summary {
+.map-section-actions button, .map-section-actions summary, .map-line-actions button, .map-line-actions summary {
   padding: .25rem .4rem;
   border: 1px solid #c7cdc0;
   border-radius: .3rem;
@@ -510,19 +510,20 @@ button:disabled {
   font-size: .72rem;
 }
 
-.map-section-actions button:hover:not(:disabled), .map-section-actions summary:hover {
+.map-section-actions button:hover:not(:disabled), .map-section-actions summary:hover,
+.map-line-actions button:hover:not(:disabled), .map-line-actions summary:hover {
   background: #e6ebdd;
 }
 
-.map-section-actions details {
+.map-section-actions details, .map-line-actions {
   position: relative;
 }
 
-.map-section-actions summary {
+.map-section-actions summary, .map-line-actions summary {
   cursor: pointer;
 }
 
-.map-section-menu {
+.map-section-menu, .map-line-menu {
   position: absolute;
   z-index: 1;
   inset-inline-end: 0;
@@ -536,6 +537,17 @@ button:disabled {
   box-shadow: 0 .2rem .5rem #24342b24;
 }
 
+.map-line-menu {
+  max-inline-size: min(16rem, calc(100vw - 4rem));
+}
+
+.map-line-note {
+  color: var(--paper-muted);
+  font-size: .74rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
 .map-lines {
   display: grid;
   gap: .6rem;
@@ -543,6 +555,10 @@ button:disabled {
 }
 
 .map-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .45rem;
   min-inline-size: 0;
 }
 
