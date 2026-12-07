@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactElement } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import type { Diagnostic } from '../../domain/music/diagnostics'
 import { formatDuration, parseDuration } from '../../domain/music/duration'
 import type { ChordEvent } from '../../domain/music/song'
@@ -30,6 +30,7 @@ export function ChordInspector({
 }: ChordInspectorProps): ReactElement {
   const headingId = useId()
   const colorId = useId()
+  const colorPickerRef = useRef<HTMLInputElement>(null)
   const confirmedFields = fieldsFor(chord, appearance)
   const confirmedKey = JSON.stringify([chord.id, confirmedFields])
   const [form, setForm] = useState(() => ({ confirmedKey, fields: confirmedFields }))
@@ -55,6 +56,25 @@ export function ChordInspector({
 
   function setFields(next: typeof fields) {
     setForm({ confirmedKey, fields: next })
+  }
+
+  // WebKit skips <input type="color"> during sequential Tab navigation even with tabIndex={0},
+  // so route Tab from the hex input and Shift+Tab from the next checkbox explicitly to the picker.
+  function focusColorPickerOnTab(event: KeyboardEvent<HTMLInputElement>, expectedShiftKey: boolean) {
+    if (
+      event.defaultPrevented
+      || event.key !== 'Tab'
+      || event.shiftKey !== expectedShiftKey
+      || event.altKey
+      || event.ctrlKey
+      || event.metaKey
+    ) {
+      return
+    }
+    const picker = colorPickerRef.current
+    if (!picker || picker.disabled) return
+    event.preventDefault()
+    picker.focus()
   }
 
   function submit() {
@@ -115,12 +135,33 @@ export function ChordInspector({
         <div className="color-field">
           <label htmlFor={colorId}>Cor</label>
           <div className="color-controls">
-            <input id={colorId} placeholder="#RRGGBB" value={fields.color} spellCheck={false} onChange={event => setFields({ ...fields, color: event.target.value })} />
-            <input type="color" aria-label="Seletor de cor" value={pickerColor} onChange={event => setFields({ ...fields, color: event.target.value })} />
+            <input
+              id={colorId}
+              placeholder="#RRGGBB"
+              value={fields.color}
+              spellCheck={false}
+              onChange={event => setFields({ ...fields, color: event.target.value })}
+              onKeyDown={event => focusColorPickerOnTab(event, false)}
+            />
+            <input
+              ref={colorPickerRef}
+              type="color"
+              aria-label="Seletor de cor"
+              value={pickerColor}
+              onChange={event => setFields({ ...fields, color: event.target.value })}
+            />
           </div>
         </div>
         <div className="form-actions check-actions">
-          <label><input type="checkbox" checked={fields.bold} onChange={event => setFields({ ...fields, bold: event.target.checked })} /> Negrito</label>
+          <label>
+            <input
+              type="checkbox"
+              checked={fields.bold}
+              onChange={event => setFields({ ...fields, bold: event.target.checked })}
+              onKeyDown={event => focusColorPickerOnTab(event, true)}
+            />{' '}
+            Negrito
+          </label>
           <label><input type="checkbox" checked={fields.underline} onChange={event => setFields({ ...fields, underline: event.target.checked })} /> Sublinhado</label>
         </div>
         <div className="form-actions">
