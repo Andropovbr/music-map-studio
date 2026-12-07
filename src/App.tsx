@@ -530,7 +530,7 @@ export function App(): ReactElement {
           {draft?.kind === 'section' && <SectionDraft key={draft.instance} section={draft.section} issues={issues}
             destinationSections={draft.isNew ? undefined : current.song.sections} onApply={applyDraft} onCancel={dismissDraft} />}
           {draft?.kind === 'text' && <section className="entry-panel active-editor" aria-labelledby="review-heading">
-            <h2 id="review-heading">Revisar trecho</h2>
+            <h2 id="review-heading">Editar texto</h2>
             <form className="quick-entry" onSubmit={event => {
               event.preventDefault()
               applyDraft(undefined, [], (event.nativeEvent as SubmitEvent).submitter)
@@ -538,8 +538,8 @@ export function App(): ReactElement {
               <label htmlFor="review-text">Notação do trecho</label>
               <textarea id="review-text" autoFocus value={reviewText} spellCheck={false} onChange={event => setReviewText(event.target.value)} />
               <div className="form-actions">
-                <button className="primary-button" type="submit">Aplicar revisão</button>
-                <button className="quiet-button" type="button" onClick={dismissDraft}>Cancelar revisão</button>
+                <button className="primary-button" type="submit">Aplicar texto</button>
+                <button className="quiet-button" type="button" onClick={dismissDraft}>Cancelar edição</button>
               </div>
             </form>
           </section>}

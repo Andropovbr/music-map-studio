@@ -39,7 +39,7 @@ export function SectionDraft({ section, issues, destinationSections = [], onAppl
 
   return (
     <section className="entry-panel active-editor" aria-labelledby={titleId}>
-      <h2 id={titleId}>Editar seção</h2>
+      <h2 id={titleId}>Editar visualmente</h2>
       <form className="editor-fields" onSubmit={event => {
         event.preventDefault()
         const transfers = draft.measures.flatMap(measure => {

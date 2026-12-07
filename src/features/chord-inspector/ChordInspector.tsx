@@ -26,6 +26,7 @@ function fieldsFor(chord: ChordEvent, appearance?: ChordAppearance) {
 
 export function ChordInspector({ chord, appearance, hidden, onApply, onInvalid, onClose }: ChordInspectorProps): ReactElement {
   const headingId = useId()
+  const colorId = useId()
   const confirmedFields = fieldsFor(chord, appearance)
   const confirmedKey = JSON.stringify([chord.id, confirmedFields])
   const [form, setForm] = useState(() => ({ confirmedKey, fields: confirmedFields }))
@@ -36,6 +37,8 @@ export function ChordInspector({ chord, appearance, hidden, onApply, onInvalid, 
     setInvalidDuration(false)
   }
   const { fields } = form
+  const trimmedColor = fields.color.trim()
+  const pickerColor = /^#[0-9a-f]{6}$/i.test(trimmedColor) ? trimmedColor.toLowerCase() : '#000000'
 
   function setFields(next: typeof fields) {
     setForm({ confirmedKey, fields: next })
@@ -96,10 +99,13 @@ export function ChordInspector({ chord, appearance, hidden, onApply, onInvalid, 
           Anotação do acorde
           <textarea rows={2} value={fields.annotation} onChange={event => setFields({ ...fields, annotation: event.target.value })} />
         </label>
-        <label>
-          Cor
-          <input placeholder="#RRGGBB" value={fields.color} spellCheck={false} onChange={event => setFields({ ...fields, color: event.target.value })} />
-        </label>
+        <div className="color-field">
+          <label htmlFor={colorId}>Cor</label>
+          <div className="color-controls">
+            <input id={colorId} placeholder="#RRGGBB" value={fields.color} spellCheck={false} onChange={event => setFields({ ...fields, color: event.target.value })} />
+            <input type="color" aria-label="Seletor de cor" value={pickerColor} onChange={event => setFields({ ...fields, color: event.target.value })} />
+          </div>
+        </div>
         <div className="form-actions check-actions">
           <label><input type="checkbox" checked={fields.bold} onChange={event => setFields({ ...fields, bold: event.target.checked })} /> Negrito</label>
           <label><input type="checkbox" checked={fields.underline} onChange={event => setFields({ ...fields, underline: event.target.checked })} /> Sublinhado</label>

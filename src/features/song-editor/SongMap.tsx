@@ -54,19 +54,25 @@ export function SongMap({
 
       {sections.map((section, sectionIndex) => {
         const headingId = `${idPrefix}-${sectionIndex}`
+        const editId = `${headingId}-edit`
+        const textId = `${headingId}-text`
+        const moreId = `${headingId}-more`
         const sectionAppearance = project.presentation.sections[section.id]
+        const sectionTitle = section.name.trim() === '' ? 'Seção sem nome' : section.name
         return (
           <section className="map-section" key={section.id} aria-labelledby={headingId}>
             <header className="map-section-header">
               <h3 id={headingId} style={{
                 color: sectionAppearance?.color,
                 fontWeight: sectionAppearance?.bold === undefined ? undefined : sectionAppearance.bold ? 700 : 400,
-              }}>{section.name.trim() === '' ? 'Seção sem nome' : section.name}</h3>
+              }}>{sectionTitle}</h3>
               <div className="map-section-actions">
-                {onEditSection && <button type="button" onClick={event => onEditSection(section.id, event.currentTarget)}>Editar seção</button>}
-                {onReviewSection && <button type="button" onClick={event => onReviewSection(section.id, event.currentTarget)}>Revisar texto</button>}
+                {onEditSection && <button id={editId} type="button" aria-labelledby={`${editId} ${headingId}`}
+                  onClick={event => onEditSection(section.id, event.currentTarget)}>Editar visualmente</button>}
+                {onReviewSection && <button id={textId} type="button" aria-labelledby={`${textId} ${headingId}`}
+                  onClick={event => onReviewSection(section.id, event.currentTarget)}>Editar texto</button>}
                 {(onMoveSection || onRemoveSection) && <details>
-                  <summary>Opções da seção</summary>
+                  <summary id={moreId} aria-labelledby={`${moreId} ${headingId}`}>Mais opções</summary>
                   <div className="map-section-menu">
                     {onMoveSection && <>
                       <button type="button" disabled={sectionIndex === 0}

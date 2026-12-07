@@ -131,7 +131,7 @@ button:not(:disabled) {
   font-weight: 600;
 }
 
-.metadata input, .quick-entry textarea, .editor-fields input:not([type='checkbox']), .editor-fields textarea, .editor-fields select, .formula-form input, .formula-form select {
+.metadata input, .quick-entry textarea, .editor-fields input:not([type='checkbox']):not([type='color']), .editor-fields textarea, .editor-fields select, .formula-form input, .formula-form select {
   min-inline-size: 0;
   inline-size: 100%;
   padding: .65rem .75rem;
@@ -177,6 +177,28 @@ button:not(:disabled) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .55rem;
+}
+
+.color-field {
+  display: grid;
+  gap: .4rem;
+}
+
+.color-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .55rem;
+  align-items: center;
+}
+
+.editor-fields input[type='color'] {
+  inline-size: 3rem;
+  block-size: 2.65rem;
+  padding: .2rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--field);
+  cursor: pointer;
 }
 
 .check-actions label {

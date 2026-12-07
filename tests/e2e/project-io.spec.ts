@@ -68,7 +68,7 @@ test('exporta_recarrega_e_reabre_projeto_personalizado', async ({ page }, testIn
   expect(styledChord).toMatchObject({ symbol: 'F', duration: { numerator: 1, denominator: 3 }, annotation: 'Tocar tema do teclado' })
   expect(original.presentation.chords[styledChord.id]).toEqual({ color: '#ff0000', bold: true, underline: true })
 
-  await intro.getByText('Opções da seção').click()
+  await intro.getByText('Mais opções').click()
   await intro.getByRole('button', { name: 'Adiar seção' }).click()
   const moved = await exportProject(page)
   expect(moved.song.sections).toEqual([...original.song.sections].reverse())

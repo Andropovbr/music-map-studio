@@ -157,8 +157,8 @@ test('avisa_falha_de_salvamento_na_previa_sem_imprimir_aviso', async ({ page }) 
 })
 
 for (const mode of [
-  { name: 'visual', open: 'Editar seção', field: 'Nome da seção', apply: 'Aplicar seção' },
-  { name: 'textual', open: 'Revisar texto', field: 'Notação do trecho', apply: 'Aplicar revisão' },
+  { name: 'visual', open: 'Editar visualmente', field: 'Nome da seção', apply: 'Aplicar seção' },
+  { name: 'textual', open: 'Editar texto', field: 'Notação do trecho', apply: 'Aplicar texto' },
 ]) {
   test(`mantem_rascunho_${mode.name}_ao_ajustar_impressao`, async ({ page }) => {
     await openProject(page, project)
