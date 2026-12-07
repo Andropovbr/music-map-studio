@@ -35,15 +35,7 @@
 }
 
 .print-section-start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
   break-inside: avoid;
-}
-
-.print-section-start > h3,
-.print-section-start > .print-annotation {
-  flex: 0 0 100%;
 }
 
 .print-line + .print-line {
@@ -69,12 +61,16 @@
   break-inside: avoid;
 }
 
-/* Permite ao navegador fragmentar um primeiro compasso maior que a área da folha. */
-.print-section-start .print-measure {
-  display: flex;
+.print-line-with-heading .print-measure {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: flex-start;
   inline-size: fit-content;
+}
+
+/* Permite que um primeiro compasso maior que a folha seja fragmentado. */
+.print-section-start > .print-measure {
+  display: flex;
 }
 
 .print-chord {
@@ -108,6 +104,21 @@
 @media screen {
   .print-view[data-open='false'] {
     display: none;
+  }
+
+  .print-line-with-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .print-line-with-heading > .print-section-start {
+    display: contents;
+  }
+
+  .print-line-with-heading h3,
+  .print-line-with-heading .print-section-start > .print-annotation {
+    flex: 0 0 100%;
   }
 
   .print-controls {

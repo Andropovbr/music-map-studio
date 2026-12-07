@@ -235,6 +235,17 @@ test('gera_pdf_multipagina_com_compassos_inteiros', async ({ page, browserName }
     })
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThan(1)
+    const pages = extractPdfPagesText(pdf)
+    expect(pages.length).toBeGreaterThan(1)
+    const measuresByPage = pages.map(text => text.match(/(?:Bm|Em)\d{2}/g) ?? [])
+    const expectedChords = Array.from({ length: 64 }, (_, index) => {
+      const number = String(index).padStart(2, '0')
+      return [`Bm${number}`, `Em${number}`]
+    }).flat()
+    expect(measuresByPage.flat(), orientation).toEqual(expectedChords)
+    for (const chords of measuresByPage) {
+      expect(chords.length % 2, orientation).toBe(0)
+    }
     await page.emulateMedia({ media: 'screen' })
   }
 })
@@ -417,6 +428,9 @@ test('preserva_quebras_explicitas_na_previa_e_no_pdf_a4_multipagina', async ({ p
     expect(combinedText).toContain('D0')
     expect(combinedText).toContain('D79')
     expect(combinedText).toContain('Am7')
+    expect(combinedText.match(/D\d+|Am7/g)).toEqual([
+      ...Array.from({ length: 80 }, (_, index) => `D${index}`), 'Am7',
+    ])
     expect(combinedText).not.toContain('Editar visualmente')
     expect(combinedText).not.toContain('Editar texto')
     expect(combinedText).not.toContain('Mais opções')

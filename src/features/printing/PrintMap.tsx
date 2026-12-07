@@ -84,11 +84,19 @@ export function PrintMap({ project }: { project: Project }): ReactElement {
                 lines.map((line, lineIndex) => {
                   const isFirstLine = lineIndex === 0
                   return (
-                    <div className={isFirstLine ? 'print-line print-section-start' : 'print-line'} key={line[0].id}>
-                      {isFirstLine && heading}
-                      {line.map(measure => (
-                        <PrintMeasure key={measure.id} measure={measure} index={measureCounter++} project={project} />
-                      ))}
+                    <div className={isFirstLine ? 'print-line print-line-with-heading' : 'print-line'} key={line[0].id}>
+                      {line.map((measure, measureIndex) => {
+                        const index = measureCounter++
+                        if (isFirstLine && measureIndex === 0) {
+                          return (
+                            <div className="print-section-start" key={measure.id}>
+                              {heading}
+                              <PrintMeasure measure={measure} index={index} project={project} />
+                            </div>
+                          )
+                        }
+                        return <PrintMeasure key={measure.id} measure={measure} index={index} project={project} />
+                      })}
                     </div>
                   )
                 })
