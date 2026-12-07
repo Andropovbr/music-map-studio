@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "song": {
+    "id": "5c425bac-6b5c-4037-afef-acdfc968727e",
+    "title": "Always",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "sections": [
+      {
+        "id": "217a5a73-5e60-41bc-bcc5-71edebdf561d",
+        "name": "Intro",
+        "annotation": "Tocar o tema no primeiro e terceiro compasso",
+        "measures": [
+          {
+            "id": "bdcfac08-d7b3-4e7f-b2dd-bf1a8d37fc6b",
+            "events": [
+              {
+                "id": "acb8e29b-c71e-4fcb-8d89-7a2366844051",
+                "kind": "chord",
+                "symbol": "E",
+                "annotation": "Tocar acorde na cabeça do compasso e o tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "ee90bf94-fce4-4f0b-a477-d52235e6b244",
+            "events": [
+              {
+                "id": "44633d05-5b5a-47ad-b392-13cfa02d319a",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "cf1bd801-6964-4d34-9e0f-f57cdbe69c03",
+            "events": [
+              {
+                "id": "337160ed-41a0-4e01-bab3-b5609ab6fc29",
+                "kind": "chord",
+                "symbol": "C#m",
+                "annotation": "Tocar acorde na cabeça do compasso e o tema no 2E",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "e795a830-463a-4e83-a9b7-f9add5a3ff07",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Não tocar",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "4da7d30a-5f26-40c8-b550-760da3340916",
+            "events": [
+              {
+                "id": "df3e88c3-49c6-47a9-81c9-cf196c7a12f2",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "256ff50a-864a-47b4-a745-2537aaf554c4",
+            "events": [
+              {
+                "id": "4e60188a-7873-44d2-911c-4b5539e28444",
+                "kind": "repeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "0c79c09a-9492-484e-aae4-530b31011eab",
+        "name": "Verso",
+        "measures": [
+          {
+            "id": "ce2f11bb-7896-4093-9c78-d68bd3b63eec",
+            "events": [
+              {
+                "id": "219c60b6-df02-472e-b70a-b5896f578dde",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "2444b3e5-65da-41da-a76f-202e8dd45af9",
+            "events": [
+              {
+                "id": "b4a8c01e-05da-4818-987e-3306b4532827",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "e539b980-6903-4832-8197-b5f5a6fdc651",
+            "events": [
+              {
+                "id": "cd128687-f6aa-4e45-8ba1-b119c8e69efc",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "3fa3e4e8-7929-4af0-ad10-4992d7ae85a2",
+            "events": [
+              {
+                "id": "1a4d6684-487a-4a76-9bf3-488280a3d909",
+                "kind": "chord",
+                "symbol": "G#m7"
+              }
+            ]
+          },
+          {
+            "id": "94a29ece-e3a0-42b9-8f10-13f7bb97359f",
+            "events": [
+              {
+                "id": "1567f465-29ba-4236-9355-f755becc872e",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "2d2169ba-12fe-47ac-be11-a8204feb5bfe",
+            "events": [
+              {
+                "id": "c26eefcb-fe66-46eb-b9c9-df5977f946ed",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "0ae9fba7-a7a6-4103-93f2-67a0941d2a3c",
+            "events": [
+              {
+                "id": "77e80aca-c786-4284-9a8b-4dbfe39a83f1",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "35d9baa2-7cd9-4962-85f0-4831a618cbea",
+            "events": [
+              {
+                "id": "ecc2e9fc-6dc7-4c30-8172-70d2a894188a",
+                "kind": "chord",
+                "symbol": "G#m7",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "ada519c5-bb4d-4c23-90c7-4ef903fff9e1",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "65575eba-cf99-44ee-b62c-735e65202c56",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "artist": "Bon Jovi",
+    "key": "E"
+  },
+  "presentation": {
+    "chords": {
+      "acb8e29b-c71e-4fcb-8d89-7a2366844051": {
+        "color": "#FF0000"
+      },
+      "337160ed-41a0-4e01-bab3-b5609ab6fc29": {
+        "color": "#FF0000"
+      },
+      "e795a830-463a-4e83-a9b7-f9add5a3ff07": {
+        "color": "#FF0000"
+      }
+    },
+    "sections": {}
+  },
+  "printSettings": {
+    "paper": "A4",
+    "orientation": "portrait",
+    "margins": "normal",
+    "chordFontPt": 14,
+    "sectionFontPt": 16,
+    "annotationFontPt": 10,
+    "showDurations": false,
+    "colorMode": "color"
+  }
+}
