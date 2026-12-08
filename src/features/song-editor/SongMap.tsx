@@ -2,6 +2,7 @@ import { useId, type ReactElement, type Ref } from 'react'
 import type { Project } from '../../application/document/project'
 import { formatDuration } from '../../domain/music/duration'
 import { measureLines } from '../../domain/music/song'
+import { mapSectionLabel } from './map-section-label'
 
 export type SongMapProps = {
   project: Project
@@ -64,6 +65,7 @@ export function SongMap({
         const moreId = `${headingId}-more`
         const sectionAppearance = project.presentation.sections[section.id]
         const sectionTitle = section.name.trim() === '' ? 'Seção sem nome' : section.name
+        const sectionLabel = mapSectionLabel(section.name, sectionIndex)
         let measureCounter = 0
         return (
           <section className="map-section" key={section.id} aria-labelledby={headingId}>
@@ -137,7 +139,7 @@ export function SongMap({
                     {(onDuplicateLine || onAddLineCopies) && <details className="map-line-actions">
                       <summary
                         id={lineActionsId}
-                        aria-label={`Ações da linha ${lineIndex + 1} · ${sectionTitle}`}
+                        aria-label={`Ações da linha ${lineIndex + 1} · ${sectionLabel}`}
                         aria-describedby={copyBlocked ? lineBlockedId : undefined}
                       >
                         Ações da linha

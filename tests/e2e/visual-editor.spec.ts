@@ -556,6 +556,73 @@ test('atualiza_status_acessivel_a_cada_duplicacao_consecutiva', async ({ page })
   await expect(status).toHaveText('Alteração refeita.')
 })
 
+for (const fixture of [
+  { id: 'homonimas', name: 'Refrão', title: 'Refrão', labels: ['Seção 1 (Refrão)', 'Seção 2 (Refrão)'] },
+  { id: 'sem_titulo', name: '', title: 'Seção sem nome', labels: ['Seção 1 sem nome', 'Seção 2 sem nome'] },
+]) {
+  test(`distingue_acoes_de_linha_e_dialogo_em_secoes_${fixture.id}`, async ({ page }) => {
+    await addMap(page, `[${fixture.name}]\nC |\n[${fixture.name}]\nG |`)
+    const map = page.getByRole('region', { name: 'Mapa de acordes' })
+    const sections = map.getByRole('region', { name: fixture.title, exact: true })
+    await expect(sections).toHaveCount(2)
+    const first = sections.filter({ has: page.getByRole('button', { name: 'C', exact: true }) })
+    const second = sections.filter({ has: page.getByRole('button', { name: 'G', exact: true }) })
+    const firstToggle = first.getByText('Ações da linha')
+    const secondToggle = second.getByText('Ações da linha')
+    await expect.soft(firstToggle).toHaveAccessibleName(`Ações da linha 1 · ${fixture.labels[0]}`)
+    await expect.soft(secondToggle).toHaveAccessibleName(`Ações da linha 1 · ${fixture.labels[1]}`)
+
+    await secondToggle.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(second.getByRole('button', { name: 'Adicionar N cópias' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Adicionar cópias da linha' })
+    const context = `Linha 1 · ${fixture.labels[1]}`
+    await expect(dialog.getByRole('spinbutton', { name: 'Quantidade de cópias adicionais' })).toBeFocused()
+    await expect.soft(dialog).toHaveAccessibleDescription(context)
+    await expect.soft(dialog.getByText(context, { exact: true })).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(secondToggle).toBeFocused()
+  })
+}
+
+test('atualiza_ordinal_das_acoes_de_linha_ao_mover_inserir_e_remover_secoes', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Verso]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro', exact: true })
+  const verso = map.getByRole('region', { name: 'Verso', exact: true })
+  const ponte = map.getByRole('region', { name: 'Ponte', exact: true })
+  const versoActions = verso.getByText('Ações da linha')
+  const ponteActions = ponte.getByText('Ações da linha').first()
+
+  await expect(versoActions).toHaveAccessibleName('Ações da linha 1 · Seção 2 (Verso)')
+  await intro.getByText('Mais opções').click()
+  await intro.getByRole('button', { name: 'Adiar seção' }).click()
+  await expect(versoActions).toHaveAccessibleName('Ações da linha 1 · Seção 1 (Verso)')
+
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Ponte]\nA |')
+  await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+  await expect(ponteActions).toHaveAccessibleName('Ações da linha 1 · Seção 3 (Ponte)')
+
+  await intro.getByRole('button', { name: 'Remover seção' }).click()
+  await expect(intro).toHaveCount(0)
+  await expect(ponteActions).toHaveAccessibleName('Ações da linha 1 · Seção 2 (Ponte)')
+
+  await ponteActions.click()
+  await ponte.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Adicionar cópias da linha' })
+  await expect(dialog).toHaveAccessibleDescription('Linha 1 · Seção 2 (Ponte)')
+  await dialog.getByRole('spinbutton', { name: 'Quantidade de cópias adicionais' }).fill('2')
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(ponte.getByRole('listitem')).toHaveCount(3)
+  await expect(verso.getByRole('listitem')).toHaveCount(1)
+  await expect(ponteActions).toBeFocused()
+})
+
 test('mantem_menu_de_linha_com_rascunho_pendente_dentro_da_viewport_a_320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 })
   await addMap(page, '[Intro]\nC |')

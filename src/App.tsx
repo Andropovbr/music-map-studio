@@ -19,6 +19,7 @@ import { QuickEntry } from './features/song-editor/QuickEntry'
 import { SectionDraft, type MeasureTransfer } from './features/song-editor/SectionDraft'
 import { SongMap } from './features/song-editor/SongMap'
 import { duplicateLineStatus } from './features/song-editor/line-copy-status'
+import { mapSectionLabel } from './features/song-editor/map-section-label'
 import { createLocalAutosave } from './infrastructure/persistence/local-autosave'
 import { decodeProject, encodeProject } from './infrastructure/persistence/project-json'
 
@@ -38,7 +39,7 @@ type CopyDialog = {
   sectionId: string
   firstMeasureId: string
   lineNumber: number
-  sectionTitle: string
+  sectionLabel: string
   baseRevision: symbol
   trigger: HTMLElement
   error?: string
@@ -125,6 +126,7 @@ export function App(): ReactElement {
   const copyCountInput = useRef<HTMLInputElement>(null)
   const copyCountInputId = useId()
   const copyCountErrorId = useId()
+  const copyCountContextId = useId()
   const draftInstance = useRef(0)
   const draftTrigger = useRef<HTMLElement | null>(null)
   const selectedChordButton = useRef<HTMLButtonElement>(null)
@@ -498,16 +500,16 @@ export function App(): ReactElement {
       }])
       return
     }
-    const section = current.song.sections.find(item => item.id === sectionId)
+    const sectionIndex = current.song.sections.findIndex(item => item.id === sectionId)
+    const section = current.song.sections[sectionIndex]
     const lineIndex = section ? measureLines(section.measures).findIndex(line => line[0].id === firstMeasureId) : -1
-    const sectionTitle = section && section.name.trim() !== '' ? section.name : 'Seção sem nome'
     setIssues([])
     setStatus('')
     setCopyDialog({
       sectionId,
       firstMeasureId,
       lineNumber: lineIndex >= 0 ? lineIndex + 1 : 1,
-      sectionTitle,
+      sectionLabel: section ? mapSectionLabel(section.name, sectionIndex) : 'Seção sem nome',
       baseRevision: session.revision,
       trigger,
     })
@@ -762,11 +764,12 @@ export function App(): ReactElement {
       {copyDialog !== null && (
         <dialog
           aria-labelledby="copy-count-heading"
+          aria-describedby={copyCountContextId}
           ref={copyCountDialog}
           onCancel={event => { event.preventDefault(); closeCopyDialog() }}
         >
           <h2 id="copy-count-heading">Adicionar cópias da linha</h2>
-          <p className="dialog-context">Linha {copyDialog.lineNumber} · {copyDialog.sectionTitle}</p>
+          <p id={copyCountContextId} className="dialog-context">Linha {copyDialog.lineNumber} · {copyDialog.sectionLabel}</p>
           <form
             className="editor-fields"
             noValidate
