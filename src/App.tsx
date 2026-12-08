@@ -133,9 +133,10 @@ export function App(): ReactElement {
   const current = session.current
   const savedMetadata = metadataFields(current.song)
   const savedFormula = formulaFields(current.song)
+  const hasPendingFormula = formula.numerator !== savedFormula.numerator || formula.denominator !== savedFormula.denominator
   const hasPendingDraft = draft !== null || hasQuickDraft
     || metadata.title !== savedMetadata.title || metadata.artist !== savedMetadata.artist || metadata.key !== savedMetadata.key
-    || formula.numerator !== savedFormula.numerator || formula.denominator !== savedFormula.denominator
+    || hasPendingFormula
   const selectedSection = current.song.sections.find(section => section.measures.some(measure =>
     measure.events.some(event => event.kind === 'chord' && event.id === selectedChordId),
   ))
@@ -145,7 +146,7 @@ export function App(): ReactElement {
   const selectedChord = selectedMeasure?.events.find((event): event is ChordEvent =>
     event.kind === 'chord' && event.id === selectedChordId,
   )
-  const hasPendingCopyBlocker = hasQuickDraft
+  const hasPendingCopyBlocker = hasQuickDraft || hasPendingFormula
     || (draft?.kind === 'text' && reviewText !== draft.initialText)
     || (draft?.kind === 'section' && hasSectionChanges)
     || (selectedChord !== undefined && hasChordChanges)

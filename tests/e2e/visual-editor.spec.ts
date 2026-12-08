@@ -683,6 +683,77 @@ test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_de
   await expect(intro.getByRole('listitem')).toHaveCount(4)
 })
 
+test('bloqueia_copias_com_formula_pendente_e_reativa_ao_aplicar_ou_restaurar', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const formula = page.getByRole('form', { name: 'Alterar fórmula de compasso' })
+  const numerator = formula.getByRole('spinbutton', { name: 'Numerador' })
+  const denominator = formula.getByRole('combobox', { name: 'Denominador' })
+  const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+  const addCopies = intro.getByRole('button', { name: 'Adicionar N cópias' })
+  const blockedText = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+
+  await expect(map.getByText('4/4', { exact: true })).toBeVisible()
+  await numerator.fill('3')
+  await intro.getByText('Ações da linha').click()
+  await expect(duplicate).toBeDisabled()
+  await expect(addCopies).toBeDisabled()
+  await expect(duplicate).toHaveAccessibleDescription(blockedText)
+  await expect(addCopies).toHaveAccessibleDescription(blockedText)
+  await expect(map.getByText('4/4', { exact: true })).toBeVisible()
+  await expect(intro.getByRole('listitem')).toHaveCount(1)
+
+  await formula.getByRole('button', { name: 'Aplicar fórmula' }).click()
+  await expect(map.getByText('3/4', { exact: true })).toBeVisible()
+  await expect(duplicate).toBeEnabled()
+  await expect(addCopies).toBeEnabled()
+
+  await denominator.selectOption('8')
+  await expect(duplicate).toBeDisabled()
+  await expect(addCopies).toBeDisabled()
+  await denominator.selectOption('4')
+  await expect(duplicate).toBeEnabled()
+  await expect(addCopies).toBeEnabled()
+  await duplicate.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(map.getByText('3/4', { exact: true })).toBeVisible()
+})
+
+test('revalida_formula_pendente_ao_confirmar_n_copias', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const formula = page.getByRole('form', { name: 'Alterar fórmula de compasso' })
+  const numerator = page.getByLabel('Numerador', { exact: true })
+  const lineActions = intro.getByText('Ações da linha').first()
+  await lineActions.click()
+  await intro.getByRole('button', { name: 'Adicionar N cópias' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const count = dialog.getByRole('spinbutton', { name: 'Quantidade de cópias adicionais' })
+  await count.fill('2')
+  // O diálogo é modal, então a edição concorrente do formulário é simulada via evento.
+  await numerator.evaluate((input: HTMLInputElement) => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setValue.call(input, '3')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(intro.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('alert')).toContainText('Aplique ou descarte o rascunho antes de copiar esta linha.')
+  await expect(map.getByText('4/4', { exact: true })).toBeVisible()
+
+  await formula.getByRole('button', { name: 'Aplicar fórmula' }).click()
+  await expect(map.getByText('3/4', { exact: true })).toBeVisible()
+  await lineActions.click()
+  await intro.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  await count.fill('2')
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(3)
+})
+
 test('reativa_duplicacao_ao_remover_compasso_novo_com_transferencia_pendente', async ({ page }) => {
   await addMap(page, '[Intro]\nC |\n[Ponte]\nG |')
   const map = page.getByRole('region', { name: 'Mapa de acordes' })
