@@ -1,7 +1,7 @@
-import { useId, type CSSProperties, type ReactElement } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactElement } from 'react'
 import type { Project } from '../../application/document/project'
 import { formatDuration } from '../../domain/music/duration'
-import type { Measure } from '../../domain/music/song'
+import { measureLines, type Measure } from '../../domain/music/song'
 import type { ChordAppearance } from '../../domain/presentation/presentation'
 import './print.css'
 
@@ -42,6 +42,7 @@ function PrintMeasure({ measure, index, project }: { measure: Measure; index: nu
 
 export function PrintMap({ project }: { project: Project }): ReactElement {
   const idPrefix = useId()
+  const mapRef = useRef<HTMLElement>(null)
   const { song, presentation, printSettings } = project
   const { paper, orientation, margins, chordFontPt, sectionFontPt, annotationFontPt, colorMode } = printSettings
   const dimensions = paperDimensions[orientation]
@@ -55,29 +56,64 @@ export function PrintMap({ project }: { project: Project }): ReactElement {
     '--print-annotation-font': `${annotationFontPt}pt`,
   } as CSSProperties
 
+  useEffect(() => {
+    function preparePrint() {
+      const map = mapRef.current
+      if (map === null) return
+
+      // Inline measures keep each row together, but an oversized measure must be fragmentable.
+      map.setAttribute('data-print-measuring', '')
+      try {
+        const measures = [...map.querySelectorAll<HTMLElement>('.print-measure')]
+        const pageHeight = map.getBoundingClientRect().height
+        const oversized = measures.map(measure => measure.getBoundingClientRect().height
+          + parseFloat(getComputedStyle(measure).marginBlockStart) > pageHeight)
+        measures.forEach((measure, index) => measure.toggleAttribute('data-print-oversized', oversized[index]))
+      } finally {
+        map.removeAttribute('data-print-measuring')
+      }
+    }
+
+    window.addEventListener('beforeprint', preparePrint)
+    return () => window.removeEventListener('beforeprint', preparePrint)
+  }, [])
+
   return (
     <>
       <style media="print">{`@page { size: ${paper} ${orientation}; margin: ${margin}; }`}</style>
-      <article className="print-map" aria-label="Mapa para impressão" data-color-mode={colorMode} style={sheetStyle}>
+      <article ref={mapRef} className="print-map" aria-label="Mapa para impressão" data-color-mode={colorMode} style={sheetStyle}>
         <header className="print-song-header">
           <h2>{song.title.trim() === '' ? 'Sem título' : song.title}</h2>
           <p>{[song.artist, song.key && `Tom ${song.key}`, `${song.timeSignature.numerator}/${song.timeSignature.denominator}`].filter(Boolean).join(' · ')}</p>
         </header>
         {song.sections.map((section, index) => {
           const headingId = `${idPrefix}-${index}`
-          const [firstMeasure, ...remainingMeasures] = section.measures
+          const lines = measureLines(section.measures)
+          const sectionTitle = section.name.trim() === '' ? 'Seção sem nome' : section.name
+          const heading = (
+            <header className="print-section-start">
+              <h3 id={headingId} style={appearanceStyle(presentation.sections[section.id], colorMode === 'monochrome')}>
+                {sectionTitle}
+              </h3>
+              {section.annotation && <p className="print-annotation">{section.annotation}</p>}
+            </header>
+          )
+          let measureCounter = 0
           return (
             <section className="print-section" key={section.id} aria-labelledby={headingId}>
-              <div className="print-section-start">
-                <h3 id={headingId} style={appearanceStyle(presentation.sections[section.id], colorMode === 'monochrome')}>
-                  {section.name.trim() === '' ? 'Seção sem nome' : section.name}
-                </h3>
-                {section.annotation && <p className="print-annotation">{section.annotation}</p>}
-                {firstMeasure && <PrintMeasure measure={firstMeasure} index={0} project={project} />}
-              </div>
-              {remainingMeasures.map((measure, measureIndex) => (
-                <PrintMeasure key={measure.id} measure={measure} index={measureIndex + 1} project={project} />
-              ))}
+              {lines.length === 0 ? heading : (
+                lines.map((line, lineIndex) => {
+                  const isFirstLine = lineIndex === 0
+                  return (
+                    <div className={isFirstLine ? 'print-line print-line-with-heading' : 'print-line'} key={line[0].id}>
+                      {isFirstLine && heading}
+                      {line.map(measure => (
+                        <PrintMeasure key={measure.id} measure={measure} index={measureCounter++} project={project} />
+                      ))}
+                    </div>
+                  )
+                })
+              )}
             </section>
           )
         })}

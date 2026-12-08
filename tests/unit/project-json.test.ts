@@ -213,3 +213,58 @@ test('diagnostica quando o leitor JSON não oferece o literal original', () => {
 
   expect(decoded).toMatchObject({ ok: false, issues: [expect.objectContaining({ code: 'missing-json-number-source' })] })
 })
+
+test('lê projeto V1 sem marca e preserva lineBreakBefore válido no round-trip', () => {
+  const baseSong = makeSong([[['C'], ['%'], ['G']]])
+  const [section] = baseSong.sections
+  const [m1, m2, m3] = section.measures
+
+  const legacyProject = projectWithSong(baseSong)
+  expect(decodeProject(JSON.stringify(legacyProject))).toEqual({ ok: true, value: legacyProject })
+
+  const brokenProject = projectWithSong({
+    ...baseSong,
+    sections: [{ ...section, measures: [m1, { ...m2, lineBreakBefore: true }, m3] }],
+  })
+  const encoded = encodeProject(brokenProject)
+  expect(decodeProject(encoded)).toEqual({ ok: true, value: brokenProject })
+  const parsed = JSON.parse(encoded)
+  expect(parsed.song.sections[0].measures[0]).not.toHaveProperty('lineBreakBefore')
+  expect(parsed.song.sections[0].measures[1].lineBreakBefore).toBe(true)
+})
+
+test.each([
+  ['false', 'false'],
+  ['"true"', '"true"'],
+  ['1', '1'],
+  ['null', 'null'],
+])('rejeita lineBreakBefore com tipo ou valor inválido (%s) no caminho JSON', (_label, literal) => {
+  const song = makeSong([[['C'], ['%']]])
+  const [section] = song.sections
+  const [m1, m2] = section.measures
+  const project = projectWithSong({
+    ...song,
+    sections: [{ ...section, measures: [m1, { ...m2, lineBreakBefore: true }] }],
+  })
+  const source = encodeProject(project).replace('"lineBreakBefore": true', `"lineBreakBefore": ${literal}`)
+
+  expect(decodeProject(source)).toMatchObject({
+    ok: false,
+    issues: [expect.objectContaining({ path: 'song.sections[0].measures[1].lineBreakBefore' })],
+  })
+})
+
+test('rejeita lineBreakBefore no primeiro compasso da seção no caminho JSON', () => {
+  const song = makeSong([[['C'], ['G']]])
+  const [section] = song.sections
+  const [m1, m2] = section.measures
+  const project = projectWithSong({
+    ...song,
+    sections: [{ ...section, measures: [{ ...m1, lineBreakBefore: true }, m2] }],
+  })
+
+  expect(decodeProject(JSON.stringify(project))).toMatchObject({
+    ok: false,
+    issues: [expect.objectContaining({ path: 'song.sections[0].measures[0].lineBreakBefore' })],
+  })
+})

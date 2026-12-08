@@ -1,6 +1,12 @@
 import type { Diagnostic, Result } from '../../domain/music/diagnostics'
 import { scaleDuration } from '../../domain/music/duration'
-import type { Section, TimeSignature } from '../../domain/music/song'
+import {
+  moveMeasurePreservingLines,
+  removeMeasurePreservingLines,
+  withoutLineBreak,
+  type Section,
+  type TimeSignature,
+} from '../../domain/music/song'
 import { validateSong, validateTimeSignature } from '../../domain/music/validate-song'
 import {
   createAppearanceMap,
@@ -51,6 +57,7 @@ function copySection(section: Section): Section {
     ...(annotation === undefined ? {} : { annotation }),
     measures: measures.map(measure => ({
       id: measure.id,
+      ...(measure.lineBreakBefore === undefined ? {} : { lineBreakBefore: measure.lineBreakBefore }),
       events: measure.events.map(event => {
         const { id, kind } = event
         if (kind === 'repeat') return { id, kind }
@@ -160,9 +167,14 @@ function moveMeasure(current: Project, edit: Extract<ProjectEdit, { kind: 'moveM
   if (!isValidIndex(edit.toIndex, maximum)) return invalidIndex('toIndex')
   if (sameSection && fromIndex === edit.toIndex) return { ok: true, value: current }
 
-  const sourceMeasures = source.measures.slice()
-  const [measure] = sourceMeasures.splice(fromIndex, 1)
-  const destinationMeasures = insertAt(sameSection ? sourceMeasures : destination.measures, edit.toIndex, measure)
+  if (sameSection) {
+    const reorderedMeasures = moveMeasurePreservingLines(source.measures, fromIndex, edit.toIndex)
+    const reordered = sections.map(section => section === source ? { ...section, measures: reorderedMeasures } : section)
+    return { ok: true, value: withSections(current, reordered) }
+  }
+
+  const sourceMeasures = removeMeasurePreservingLines(source.measures, fromIndex)
+  const destinationMeasures = insertAt(destination.measures, edit.toIndex, withoutLineBreak(source.measures[fromIndex]))
   const reordered = sections.map(section => {
     if (section === destination) return { ...section, measures: destinationMeasures }
     if (section === source) return { ...section, measures: sourceMeasures }

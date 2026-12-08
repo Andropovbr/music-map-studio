@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Project } from '../../src/application/document/project'
 import type { Measure } from '../../src/domain/music/song'
+import { extractPdfPagesText, extractPdfTextRuns } from './pdf-text'
 
 const project: Project = {
   schemaVersion: 1,
@@ -99,9 +100,10 @@ test('aplica_ajustes_A4_e_oculta_controles', async ({ page }) => {
   await expect(second.getByRole('img', { name: 'Repetição do compasso anterior' })).toBeVisible()
   await expect(first).toHaveCSS('break-inside', 'avoid')
   await expect(first).toHaveCSS('border-left-color', 'rgb(133, 133, 133)')
-  const lead = first.locator('..')
+  const lead = section.locator('.print-section-start')
   await expect(lead.getByRole('heading', { name: 'Introdução' })).toBeVisible()
   await expect(lead).toHaveCSS('break-inside', 'avoid')
+  await expect(lead).toHaveCSS('break-after', 'avoid')
   await expect(chord).toHaveCSS('color', 'rgb(0, 0, 0)')
   await expect(paper).toHaveCSS('padding-left', '0px')
 
@@ -157,8 +159,8 @@ test('avisa_falha_de_salvamento_na_previa_sem_imprimir_aviso', async ({ page }) 
 })
 
 for (const mode of [
-  { name: 'visual', open: 'Editar seção', field: 'Nome da seção', apply: 'Aplicar seção' },
-  { name: 'textual', open: 'Revisar texto', field: 'Notação do trecho', apply: 'Aplicar revisão' },
+  { name: 'visual', open: 'Editar visualmente', field: 'Nome da seção', apply: 'Aplicar seção' },
+  { name: 'textual', open: 'Editar texto', field: 'Notação do trecho', apply: 'Aplicar texto' },
 ]) {
   test(`mantem_rascunho_${mode.name}_ao_ajustar_impressao`, async ({ page }) => {
     await openProject(page, project)
@@ -234,6 +236,20 @@ test('gera_pdf_multipagina_com_compassos_inteiros', async ({ page, browserName }
     })
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThan(1)
+    const pages = extractPdfPagesText(pdf)
+    expect(pages.length).toBeGreaterThan(1)
+    const headingPage = pages.findIndex(text => text.includes('SECAODETRANSICAO'))
+    expect(headingPage).toBeGreaterThanOrEqual(0)
+    expect(pages[headingPage]).toContain('Bm00')
+    const measuresByPage = pages.map(text => text.match(/(?:Bm|Em)\d{2}/g) ?? [])
+    const expectedChords = Array.from({ length: 64 }, (_, index) => {
+      const number = String(index).padStart(2, '0')
+      return [`Bm${number}`, `Em${number}`]
+    }).flat()
+    expect(measuresByPage.flat(), orientation).toEqual(expectedChords)
+    for (const chords of measuresByPage) {
+      expect(chords.length % 2, orientation).toBe(0)
+    }
     await page.emulateMedia({ media: 'screen' })
   }
 })
@@ -256,4 +272,111 @@ test('pagina_anotacao_maior_que_a_folha_sem_isolar_o_titulo', async ({ page, bro
     path: testInfo.outputPath('mapa-a4-anotacao-longa.pdf'), preferCSSPageSize: true, printBackground: true,
   })
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(4)
+  const pages = extractPdfPagesText(pdf)
+  expect(pages[0]).toContain('INTRODUCAOLONGA')
+  expect(pages[0]).toContain('LINHA000')
+  const text = pages.join('')
+  expect(text.match(/LINHA\d{3}/g)).toEqual(lines)
+  expect(text.indexOf('PROXIMOCOMPASSO')).toBeGreaterThan(text.indexOf('LINHA179'))
+})
+
+test('preserva_quebras_explicitas_na_previa_e_no_pdf_a4_multipagina', async ({ page, browserName }, testInfo) => {
+  const measures: Measure[] = [
+    { id: 'm1', events: [{ id: 'c1', kind: 'chord', symbol: 'C' }] },
+    { id: 'm2', events: [{ id: 'c2', kind: 'chord', symbol: 'Dm' }] },
+    { id: 'm3', events: [{ id: 'c3', kind: 'repeat' }], lineBreakBefore: true },
+    { id: 'm4', events: [{ id: 'c4', kind: 'chord', symbol: 'G' }] },
+  ]
+  const longAnnotation = Array.from({ length: 10 }, (_, line) => `Nota ${line + 1}`).join('\n')
+  const longLineMeasures: Measure[] = [
+    ...Array.from({ length: 80 }, (_, index) => ({
+      id: `long-m-${index}`,
+      events: [{ id: `long-c-${index}`, kind: 'chord' as const, symbol: `D${index}`, annotation: index % 6 === 0 ? longAnnotation : undefined }],
+    })),
+    { id: 'final-m', events: [{ id: 'final-c', kind: 'chord', symbol: 'Am7' }], lineBreakBefore: true },
+  ]
+  const lineProject: Project = {
+    ...project,
+    presentation: { chords: {}, sections: {} },
+    song: {
+      id: 'line-print-song',
+      title: 'Mapa com quebras',
+      timeSignature: { numerator: 4, denominator: 4 },
+      sections: [
+        { id: 'intro', name: 'Intro', measures },
+        { id: 'refrao', name: 'Refrão', measures: longLineMeasures },
+      ],
+    },
+  }
+
+  await openProject(page, lineProject)
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+
+  const paper = page.getByRole('article', { name: 'Mapa para impressão' })
+  const intro = paper.getByRole('region', { name: 'Intro' })
+  const p1 = await intro.getByRole('group', { name: 'Compasso 1' }).boundingBox()
+  const p2 = await intro.getByRole('group', { name: 'Compasso 2' }).boundingBox()
+  const p3 = await intro.getByRole('group', { name: 'Compasso 3' }).boundingBox()
+  const p4 = await intro.getByRole('group', { name: 'Compasso 4' }).boundingBox()
+  expect(Math.abs(p2!.y - p1!.y)).toBeLessThanOrEqual(1)
+  expect(p2!.x).toBeGreaterThan(p1!.x)
+  expect(p3!.y).toBeGreaterThan(p1!.y)
+  expect(Math.abs(p4!.y - p3!.y)).toBeLessThanOrEqual(1)
+  expect(p4!.x).toBeGreaterThan(p3!.x)
+
+  const refrao = paper.getByRole('region', { name: 'Refrão' })
+  const lastBeforeBreak = await refrao.getByRole('group', { name: 'Compasso 80' }).boundingBox()
+  const afterBreak = await refrao.getByRole('group', { name: 'Compasso 81' }).boundingBox()
+  expect(afterBreak!.y).toBeGreaterThan(lastBeforeBreak!.y)
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(paper).toBeVisible()
+  await expect(paper.getByRole('button')).toHaveCount(0)
+  for (const label of ['Editar visualmente', 'Editar texto', 'Mais opções']) {
+    const matches = page.getByText(label)
+    await expect(matches).toHaveCount(2)
+    await expect(matches.nth(0)).toBeHidden()
+    await expect(matches.nth(1)).toBeHidden()
+  }
+  await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Voltar ao editor' })).toBeHidden()
+
+  if (browserName === 'chromium') {
+    const pdfPath = testInfo.outputPath('mapa-a4-quebras-explicitas.pdf')
+    const pdf = await page.pdf({
+      path: pdfPath,
+      preferCSSPageSize: true,
+      printBackground: true,
+    })
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    const pagesText = extractPdfPagesText(pdf)
+    expect(pagesText.length).toBeGreaterThan(1)
+    const combinedText = pagesText.join('\n')
+    expect(combinedText).toContain('Mapa com quebras')
+    expect(combinedText).toContain('Intro')
+    expect(combinedText).toContain('Refrão')
+    expect(combinedText).toContain('D0')
+    expect(combinedText).toContain('D79')
+    expect(combinedText).toContain('Am7')
+    expect(combinedText.match(/D\d+|Am7/g)).toEqual([
+      ...Array.from({ length: 80 }, (_, index) => `D${index}`), 'Am7',
+    ])
+    expect(combinedText).not.toContain('Editar visualmente')
+    expect(combinedText).not.toContain('Editar texto')
+    expect(combinedText).not.toContain('Mais opções')
+    expect(combinedText).not.toContain('Imprimir')
+    expect(combinedText).not.toContain('Voltar ao editor')
+    expect(combinedText).not.toContain('Exportar JSON')
+
+    const [firstPage] = extractPdfTextRuns(pdf)
+    const [heading, first, second, explicitBreak, afterBreak] = ['Intro', 'C', 'Dm', '%', 'G'].map(
+      label => firstPage.find(run => run.text === label),
+    )
+    expect(first!.y!).toBeGreaterThan(heading!.y!)
+    expect(Math.abs(second!.y! - first!.y!), 'C e Dm devem compartilhar a primeira fileira no PDF').toBeLessThanOrEqual(1)
+    expect(second!.x!).toBeGreaterThan(first!.x!)
+    expect(explicitBreak!.y!).toBeGreaterThan(first!.y!)
+    expect(Math.abs(afterBreak!.y! - explicitBreak!.y!)).toBeLessThanOrEqual(1)
+    expect(afterBreak!.x!).toBeGreaterThan(explicitBreak!.x!)
+  }
 })

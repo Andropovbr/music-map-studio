@@ -1,9 +1,18 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 async function addMap(page: Page, notation: string) {
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill(notation)
   await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+}
+
+async function activateColorPickerWithoutNativeDialog(picker: Locator) {
+  // Exercise the editor's response to activation without invoking the platform dialog.
+  await picker.evaluate((input: HTMLInputElement) => {
+    input.addEventListener('click', event => event.preventDefault(), { once: true })
+    input.focus()
+    input.click()
+  })
 }
 
 test('personaliza_uma_ocorrencia_e_preserva_ao_mover', async ({ page }) => {
@@ -38,8 +47,8 @@ test('personaliza_uma_ocorrencia_e_preserva_ao_mover', async ({ page }) => {
   await redo.click()
   await expect(chords.nth(1)).toHaveCSS('color', 'rgb(255, 0, 0)')
 
-  await map.getByRole('button', { name: 'Editar seção' }).click()
-  const section = page.getByRole('region', { name: 'Editar seção' })
+  await map.getByRole('button', { name: 'Editar visualmente' }).click()
+  const section = page.getByRole('region', { name: 'Editar visualmente' })
   await section.getByRole('button', { name: 'Antecipar acorde 3' }).click()
   await section.getByRole('button', { name: 'Antecipar acorde 2' }).click()
   await section.getByRole('button', { name: 'Aplicar seção' }).click()
@@ -57,7 +66,7 @@ test('corrige_rascunho_vazio_e_muda_formula', async ({ page }) => {
   await page.goto('/')
   const map = page.getByRole('region', { name: 'Mapa de acordes' })
   await page.getByRole('button', { name: 'Nova seção' }).click()
-  const section = page.getByRole('region', { name: 'Editar seção' })
+  const section = page.getByRole('region', { name: 'Editar visualmente' })
   const applySection = section.getByRole('button', { name: 'Aplicar seção' })
   await section.getByRole('textbox', { name: 'Nome da seção' }).fill('Ponte')
   await applySection.click()
@@ -104,12 +113,12 @@ test('confirma_edicao_textual_ambigua_e_impacto_de_repeticao', async ({ page }) 
   await inspector.getByRole('textbox', { name: 'Anotação do acorde' }).fill('Tocar tema do teclado')
   await inspector.getByRole('textbox', { name: 'Cor', exact: true }).fill('#ff0000')
   await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
-  await map.getByRole('button', { name: 'Revisar texto' }).click()
-  const review = page.getByRole('region', { name: 'Revisar trecho' })
+  await map.getByRole('button', { name: 'Editar texto' }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
   const text = review.getByRole('textbox', { name: 'Notação do trecho' })
   await expect(text).toHaveValue(/F F.*A@1\/3.*A@1\/2/s)
   await text.fill('[Intro]\nF | A@1/3 | A@1/2 | % | % |')
-  const applyText = review.getByRole('button', { name: 'Aplicar revisão' })
+  const applyText = review.getByRole('button', { name: 'Aplicar texto' })
   const dialog = page.getByRole('dialog')
   const confirm = dialog.getByRole('button', { name: 'Confirmar alteração' })
   await applyText.click()
@@ -125,9 +134,11 @@ test('confirma_edicao_textual_ambigua_e_impacto_de_repeticao', async ({ page }) 
   await expect(map.getByRole('button', { name: 'F', exact: true })).toHaveCount(1)
   await expect(map.getByText('Tocar tema do teclado')).toHaveCount(0)
 
-  await map.getByRole('button', { name: 'Editar seção' }).click()
-  const section = page.getByRole('region', { name: 'Editar seção' })
-  await section.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Remover compasso' }).click()
+  await map.getByRole('button', { name: 'Editar visualmente' }).click()
+  const section = page.getByRole('region', { name: 'Editar visualmente' })
+  const measure3 = section.getByRole('group', { name: 'Compasso 3' })
+  await measure3.getByText('Ações do compasso').click()
+  await measure3.getByRole('button', { name: 'Remover compasso' }).click()
   const applySection = section.getByRole('button', { name: 'Aplicar seção' })
   await applySection.click()
   await expect(dialog.getByText(/passará a repetir/)).toHaveCount(2)
@@ -148,13 +159,15 @@ test('reordena_secoes_e_compassos_e_cria_repeticao_em_rascunho', async ({ page }
   await addMap(page, '[Intro]\nA | D |\n[Ponte]\nF |')
   const map = page.getByRole('region', { name: 'Mapa de acordes' })
   const intro = map.getByRole('region', { name: 'Intro' })
-  await intro.getByText('Opções da seção').click()
+  await intro.getByText('Mais opções').click()
   await intro.getByRole('button', { name: 'Adiar seção' }).click()
   await expect(map.getByRole('heading', { level: 3 })).toHaveText(['Ponte', 'Intro'])
-  await intro.getByRole('button', { name: 'Editar seção' }).click()
-  const section = page.getByRole('region', { name: 'Editar seção' })
+  await intro.getByRole('button', { name: 'Editar visualmente' }).click()
+  const section = page.getByRole('region', { name: 'Editar visualmente' })
   await section.getByRole('textbox', { name: 'Anotação da seção' }).fill('Retomar após o solo')
-  await section.getByRole('group', { name: 'Compasso 2' }).getByRole('button', { name: 'Antecipar compasso' }).click()
+  const measure2 = section.getByRole('group', { name: 'Compasso 2' })
+  await measure2.getByText('Ações do compasso').click()
+  await measure2.getByRole('button', { name: 'Antecipar compasso' }).click()
   await section.getByRole('button', { name: 'Adicionar compasso' }).click()
   await section.getByRole('group', { name: 'Compasso 3' }).getByRole('button', { name: 'Repetir compasso anterior' }).click()
   await section.getByRole('button', { name: 'Aplicar seção' }).click()
@@ -163,7 +176,7 @@ test('reordena_secoes_e_compassos_e_cria_repeticao_em_rascunho', async ({ page }
   await expect(intro.getByRole('listitem', { name: 'Compasso 3' }).getByText('%')).toBeVisible()
   await expect(intro.getByText('Retomar após o solo')).toBeVisible()
   const ponte = map.getByRole('region', { name: 'Ponte' })
-  await ponte.getByText('Opções da seção').click()
+  await ponte.getByText('Mais opções').click()
   await ponte.getByRole('button', { name: 'Remover seção' }).click()
   await expect(ponte).toHaveCount(0)
   await page.getByRole('button', { name: 'Desfazer', exact: true }).click()
@@ -173,9 +186,9 @@ test('reordena_secoes_e_compassos_e_cria_repeticao_em_rascunho', async ({ page }
 test('reabre_um_rascunho_visual_com_as_duracoes_atualizadas', async ({ page }) => {
   await addMap(page, '[Intro]\nF@1/3 |')
   const map = page.getByRole('region', { name: 'Mapa de acordes' })
-  const edit = map.getByRole('button', { name: 'Editar seção' })
+  const edit = map.getByRole('button', { name: 'Editar visualmente' })
   await edit.click()
-  const draft = page.getByRole('region', { name: 'Editar seção' })
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
   await draft.getByRole('textbox', { name: 'Nome da seção' }).fill('Rascunho antigo')
 
   const formula = page.getByRole('form', { name: 'Alterar fórmula de compasso' })
@@ -204,9 +217,11 @@ test('move_compasso_para_outra_secao_com_confirmacao_e_um_desfazer', async ({ pa
   await inspector.getByRole('textbox', { name: 'Anotação do acorde' }).fill('Solo')
   await inspector.getByRole('textbox', { name: 'Cor', exact: true }).fill('#ff0000')
   await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
-  await intro.getByRole('button', { name: 'Editar seção' }).click()
-  const draft = page.getByRole('region', { name: 'Editar seção' })
-  await draft.getByRole('group', { name: 'Compasso 2' }).getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  await intro.getByRole('button', { name: 'Editar visualmente' }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  const measure2 = draft.getByRole('group', { name: 'Compasso 2' })
+  await measure2.getByText('Ações do compasso').click()
+  await measure2.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
   await draft.getByRole('button', { name: 'Aplicar seção' }).click()
 
   const dialog = page.getByRole('dialog')
@@ -256,8 +271,8 @@ test('preserva_rascunho_do_acorde_ao_editar_titulo_e_recarrega_ao_desfazer_o_aco
 })
 
 for (const { open, region, field, cancel } of [
-  { open: 'Editar seção', region: 'Editar seção', field: 'Nome da seção', cancel: 'Cancelar edição' },
-  { open: 'Revisar texto', region: 'Revisar trecho', field: 'Notação do trecho', cancel: 'Cancelar revisão' },
+  { open: 'Editar visualmente', region: 'Editar visualmente', field: 'Nome da seção', cancel: 'Cancelar edição' },
+  { open: 'Editar texto', region: 'Editar texto', field: 'Notação do trecho', cancel: 'Cancelar edição' },
 ]) {
   test(`preserva_rascunho_do_acorde_ao_cancelar_${open}`, async ({ page }) => {
     await addMap(page, '[Intro]\nF |')
@@ -284,8 +299,8 @@ test('edita_nomes_e_cifras_com_quebras_de_linha_no_editor_visual', async ({ page
   await addMap(page, '["Ponte\\nFinal"]\n"A\\npedal" |')
   await page.setViewportSize({ width: 360, height: 800 })
   const map = page.getByRole('region', { name: 'Mapa de acordes' })
-  await map.getByRole('button', { name: 'Editar seção' }).click()
-  const draft = page.getByRole('region', { name: 'Editar seção' })
+  await map.getByRole('button', { name: 'Editar visualmente' }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
   const name = draft.getByRole('textbox', { name: 'Nome da seção' })
   const chord = draft.getByRole('textbox', { name: 'Cifra do acorde 1' })
   await expect(name).toHaveValue('Ponte\nFinal')
@@ -301,8 +316,1107 @@ test('edita_nomes_e_cifras_com_quebras_de_linha_no_editor_visual', async ({ page
   await symbol.fill('E\npedal')
   await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
 
-  await map.getByRole('button', { name: 'Revisar texto' }).click()
-  const review = page.getByRole('region', { name: 'Revisar trecho' })
+  await map.getByRole('button', { name: 'Editar texto' }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
   await expect(review.getByRole('textbox', { name: 'Notação do trecho' })).toHaveValue(/\["Ponte\\nOutro final"\].*"E\\npedal"/s)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('rotulos_aprovados_navegacao_e_retorno_de_foco_das_secoes', async ({ page }) => {
+  await addMap(page, '[Intro]\nF |\n[Ponte]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+
+  const editIntroVisual = map.getByRole('button', { name: /Editar visualmente.*Intro/ })
+  const editIntroText = map.getByRole('button', { name: /Editar texto.*Intro/ })
+  const moreIntro = intro.getByText('Mais opções')
+  const editPonteVisual = map.getByRole('button', { name: /Editar visualmente.*Ponte/ })
+  const editPonteText = map.getByRole('button', { name: /Editar texto.*Ponte/ })
+  const morePonte = ponte.getByText('Mais opções')
+
+  await expect(editIntroVisual).toHaveText('Editar visualmente')
+  await expect(editIntroText).toHaveText('Editar texto')
+  await expect(moreIntro).toHaveAccessibleName(/Mais opções.*Intro/)
+  await expect(editPonteVisual).toHaveAccessibleName(/Editar visualmente.*Ponte/)
+  await expect(editPonteText).toHaveAccessibleName(/Editar texto.*Ponte/)
+  await expect(morePonte).toHaveAccessibleName(/Mais opções.*Ponte/)
+
+  await editIntroVisual.click()
+  const visualForm = page.getByRole('region', { name: 'Editar visualmente' })
+  await expect(visualForm.getByRole('heading', { name: 'Editar visualmente' })).toBeVisible()
+  await expect(visualForm.getByRole('textbox', { name: 'Nome da seção' })).toBeFocused()
+  await visualForm.getByRole('button', { name: 'Cancelar edição' }).click()
+  await expect(editIntroVisual).toBeFocused()
+
+  await editPonteText.click()
+  const textForm = page.getByRole('region', { name: 'Editar texto' })
+  await expect(textForm.getByRole('heading', { name: 'Editar texto' })).toBeVisible()
+  const textField = textForm.getByRole('textbox', { name: 'Notação do trecho' })
+  await expect(textField).toBeFocused()
+  await textField.fill('[Ponte]\nAm |')
+  await textForm.getByRole('button', { name: 'Aplicar texto' }).click()
+  await expect(ponte.getByRole('button', { name: 'Am', exact: true })).toBeVisible()
+  await expect(editPonteText).toBeFocused()
+
+  await moreIntro.focus()
+  await page.keyboard.press('Enter')
+  await expect(intro.getByRole('button', { name: 'Adiar seção' })).toBeVisible()
+  await intro.getByRole('button', { name: 'Adiar seção' }).click()
+  await expect(map.getByRole('heading', { level: 3 })).toHaveText(['Ponte', 'Intro'])
+})
+
+test('sincroniza_seletor_nativo_e_campo_hexadecimal_no_inspetor', async ({ page }) => {
+  await addMap(page, '[Intro]\nF |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const chord = map.getByRole('button', { name: 'F', exact: true })
+  await chord.click()
+
+  const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+  const hex = inspector.getByRole('textbox', { name: 'Cor', exact: true })
+  const picker = inspector.getByLabel('Seletor de cor')
+  const apply = inspector.getByRole('button', { name: 'Aplicar propriedades' })
+
+  await expect(hex).toHaveValue('')
+  await expect(picker).toHaveValue('#000000')
+  await hex.focus()
+  await page.keyboard.press('Tab')
+  await expect(picker).toBeFocused()
+
+  await inspector.getByRole('checkbox', { name: 'Negrito' }).check()
+  await apply.click()
+  await expect(chord).toHaveCSS('font-weight', '700')
+  expect(await chord.evaluate(element => element.style.color)).toBe('')
+  await expect(hex).toHaveValue('')
+  await expect(picker).toHaveValue('#000000')
+
+  await hex.fill('#12')
+  await expect(hex).toHaveValue('#12')
+  await expect(picker).toHaveValue('#000000')
+
+  await hex.fill('#12AB34')
+  await expect(picker).toHaveValue('#12ab34')
+
+  await picker.fill('#00aa55')
+  await expect(hex).toHaveValue('#00aa55')
+
+  await hex.fill('azul')
+  await expect(hex).toHaveValue('azul')
+  await expect(picker).toHaveValue('#000000')
+  await apply.click()
+  await expect(page.getByRole('alert')).toContainText('#RRGGBB')
+  await expect(hex).toHaveValue('azul')
+  expect(await chord.evaluate(element => element.style.color)).toBe('')
+
+  await hex.fill('#2266cc')
+  await expect(picker).toHaveValue('#2266cc')
+  await apply.click()
+  await expect(chord).toHaveCSS('color', 'rgb(34, 102, 204)')
+
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click()
+  expect(await chord.evaluate(element => element.style.color)).toBe('')
+  await expect(hex).toHaveValue('')
+  await expect(picker).toHaveValue('#000000')
+
+  await page.getByRole('button', { name: 'Refazer', exact: true }).click()
+  await expect(chord).toHaveCSS('color', 'rgb(34, 102, 204)')
+  await expect(hex).toHaveValue('#2266cc')
+  await expect(picker).toHaveValue('#2266cc')
+})
+
+for (const { scenario, color } of [
+  { scenario: 'vazio', color: '' },
+  { scenario: 'invalido', color: 'azul' },
+]) {
+  test(`confirma_preto_exibido_sem_mudanca_no_seletor_com_campo_${scenario}`, async ({ page }) => {
+    await addMap(page, '[Intro]\nF |')
+    await page.getByRole('region', { name: 'Mapa de acordes' }).getByRole('button', { name: 'F', exact: true }).click()
+    const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+    const hex = inspector.getByRole('textbox', { name: 'Cor', exact: true })
+    const picker = inspector.getByLabel('Seletor de cor')
+    const useBlack = inspector.getByRole('button', { name: 'Usar o preto exibido' })
+    const bold = inspector.getByRole('checkbox', { name: 'Negrito' })
+
+    await hex.fill(color)
+    await expect(picker).toHaveValue('#000000')
+    await activateColorPickerWithoutNativeDialog(picker)
+    await page.keyboard.press('Escape')
+    await expect(hex).toHaveValue(color)
+    await expect(picker).toHaveValue('#000000')
+
+    await picker.evaluate(input => {
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await expect(hex).toHaveValue(color)
+    await expect(useBlack).toBeVisible()
+
+    await hex.press('Tab')
+    await expect(picker).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(useBlack).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(bold).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(useBlack).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(picker).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+
+    await expect(hex).toHaveValue('#000000')
+    await expect(hex).toBeFocused()
+    await expect(useBlack).toHaveCount(0)
+    await bold.press('Shift+Tab')
+    await expect(picker).toBeFocused()
+  })
+}
+
+test('troca_de_acorde_isola_evento_tardio_do_seletor_de_cor', async ({ page }) => {
+  await addMap(page, '[Intro]\nF | G |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const first = map.getByRole('button', { name: 'F', exact: true })
+  const second = map.getByRole('button', { name: 'G', exact: true })
+  await first.click()
+  const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+  const hex = inspector.getByRole('textbox', { name: 'Cor', exact: true })
+  const picker = inspector.getByLabel('Seletor de cor')
+  const previousPicker = await picker.elementHandle()
+
+  await hex.fill('#12AB34')
+  await expect(picker).toHaveValue('#12ab34')
+  await activateColorPickerWithoutNativeDialog(picker)
+  await second.evaluate((button: HTMLButtonElement) => button.click())
+  await page.keyboard.press('Escape')
+  await expect(inspector.getByRole('textbox', { name: 'Símbolo' })).toHaveValue('G')
+  await previousPicker.evaluate((element: HTMLInputElement) => {
+    if (element.isConnected) throw new Error('Esperava que o seletor do acorde anterior fosse desmontado.')
+    element.value = '#c001c0'
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await expect(hex).toHaveValue('')
+  await expect(picker).toHaveValue('#000000')
+  await picker.fill('#44aa22')
+  await expect(hex).toHaveValue('#44aa22')
+  await expect(inspector.getByRole('button', { name: 'Usar o preto exibido' })).toHaveCount(0)
+  await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
+  await expect(second).toHaveCSS('color', 'rgb(68, 170, 34)')
+  expect(await first.evaluate((button: HTMLElement) => button.style.color)).toBe('')
+})
+
+test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async ({ page }) => {
+  await addMap(page, '[Intro]\nA | D |\nF | G |\n[Ponte]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  const measure3Move = draft.getByRole('group', { name: 'Compasso 3' })
+  await measure3Move.getByText('Ações do compasso').click()
+  await measure3Move.getByRole('button', { name: 'Antecipar compasso' }).click()
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+
+  const [b1, b2, b3, b4] = await Promise.all([1, 2, 3, 4].map(n => intro.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox()))
+  expect(Math.abs(b2!.y - b1!.y)).toBeLessThanOrEqual(1)
+  expect(b3!.y).toBeGreaterThan(b1!.y)
+  expect(Math.abs(b4!.y - b3!.y)).toBeLessThanOrEqual(1)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('F')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('D')
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const measure3Remove = draft.getByRole('group', { name: 'Compasso 3' })
+  await measure3Remove.getByText('Ações do compasso').click()
+  await measure3Remove.getByRole('button', { name: 'Remover compasso' }).click()
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+
+  const [r1, r3] = await Promise.all([
+    intro.getByRole('listitem', { name: 'Compasso 1' }).boundingBox(),
+    intro.getByRole('listitem', { name: 'Compasso 3' }).boundingBox(),
+  ])
+  expect(r3!.y).toBeGreaterThan(r1!.y)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const measure3Transfer = draft.getByRole('group', { name: 'Compasso 3' })
+  await measure3Transfer.getByText('Ações do compasso').click()
+  await measure3Transfer.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+
+  await draft.getByRole('button', { name: 'Adicionar compasso' }).click()
+  const extraMeasure = draft.getByRole('group', { name: 'Compasso 4' })
+  await extraMeasure.getByText('Ações do compasso').click()
+  await extraMeasure.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  await extraMeasure.getByRole('button', { name: 'Remover compasso' }).click()
+
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(ponte.getByRole('listitem')).toHaveCount(2)
+  const [p1, p2] = await Promise.all([
+    ponte.getByRole('listitem', { name: 'Compasso 1' }).boundingBox(),
+    ponte.getByRole('listitem', { name: 'Compasso 2' }).boundingBox(),
+  ])
+  expect(Math.abs(p2!.y - p1!.y)).toBeLessThanOrEqual(1)
+  expect(p2!.x).toBeGreaterThan(p1!.x)
+})
+
+test('duplica_linha_por_teclado_em_largura_estreita_e_oculta_controles_na_previa', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n% | G |\n% |\n[Verso]\nA | D | F | G |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const verso = map.getByRole('region', { name: 'Verso' })
+
+  const line2Toggle = intro.getByText('Ações da linha').nth(1)
+  await expect(line2Toggle).toHaveAccessibleName(/Ações da linha.*2.*Intro/)
+  await line2Toggle.focus()
+  await page.keyboard.press('Enter')
+
+  const duplicateLine2 = intro.getByRole('button', { name: 'Duplicar linha' })
+  await expect(duplicateLine2).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(duplicateLine2).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect(line2Toggle).toBeFocused()
+  await expect(page.locator('.entry-status')).toContainText(/Linha duplicada/i)
+  await expect(intro.getByRole('listitem')).toHaveCount(6)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 4' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 5' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 6' })).toContainText('%')
+
+  const [m2, m3, m4, m5, m6] = await Promise.all([2, 3, 4, 5, 6].map(n =>
+    intro.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox(),
+  ))
+  expect(m4!.y).toBeGreaterThan(m2!.y)
+  expect(m4!.y).toBeGreaterThan(m3!.y)
+  expect(Math.abs(m5!.y - m4!.y)).toBeLessThanOrEqual(1)
+  expect(m5!.x).toBeGreaterThan(m4!.x)
+  expect(m6!.y).toBeGreaterThan(m4!.y)
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(verso.getByText('Ações da linha')).toHaveCount(1)
+  const versoBoxes = await Promise.all([1, 2, 3, 4].map(n =>
+    verso.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox(),
+  ))
+  expect(versoBoxes[3]!.y).toBeGreaterThan(versoBoxes[0]!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  await verso.getByText('Ações da linha').click()
+  await verso.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(verso.getByRole('listitem')).toHaveCount(8)
+  await expect(verso.getByRole('listitem', { name: 'Compasso 5' })).toContainText('A')
+  await expect(verso.getByRole('listitem', { name: 'Compasso 8' })).toContainText('G')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+  const paper = page.getByRole('article', { name: 'Mapa para impressão' })
+  await expect(paper).toBeVisible()
+  await expect(paper.getByText('Ações da linha')).toHaveCount(0)
+  await expect(paper.getByText('Duplicar linha')).toHaveCount(0)
+  await expect(paper.getByText('Adicionar N cópias')).toHaveCount(0)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText('Ações da linha').first()).toBeHidden()
+  await expect(paper.getByRole('button')).toHaveCount(0)
+})
+
+test('atualiza_status_acessivel_a_cada_duplicacao_consecutiva', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const actions = intro.getByText('Ações da linha').first()
+  const status = page.getByRole('status').and(page.locator('.entry-status'))
+  await expect(status).toHaveText('Trecho adicionado ao mapa.')
+
+  await actions.click()
+  await intro.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(status).toContainText('Linha duplicada.')
+  const first = await status.textContent()
+
+  await actions.click()
+  await intro.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(3)
+  await expect(status).not.toHaveText(first!)
+  await expect(status).toHaveText('Linha duplicada. A seção 1 (Intro) agora tem 3 compassos.')
+
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click()
+  await expect(status).toHaveText('Alteração desfeita.')
+  await page.getByRole('button', { name: 'Refazer', exact: true }).click()
+  await expect(status).toHaveText('Alteração refeita.')
+})
+
+for (const fixture of [
+  { id: 'homonimas', name: 'Refrão', title: 'Refrão', labels: ['Seção 1 (Refrão)', 'Seção 2 (Refrão)'] },
+  { id: 'sem_titulo', name: '', title: 'Seção sem nome', labels: ['Seção 1 sem nome', 'Seção 2 sem nome'] },
+]) {
+  test(`distingue_acoes_de_linha_e_dialogo_em_secoes_${fixture.id}`, async ({ page }) => {
+    await addMap(page, `[${fixture.name}]\nC |\n[${fixture.name}]\nG |`)
+    const map = page.getByRole('region', { name: 'Mapa de acordes' })
+    const sections = map.getByRole('region', { name: fixture.title, exact: true })
+    await expect(sections).toHaveCount(2)
+    const first = sections.filter({ has: page.getByRole('button', { name: 'C', exact: true }) })
+    const second = sections.filter({ has: page.getByRole('button', { name: 'G', exact: true }) })
+    const firstToggle = first.getByText('Ações da linha')
+    const secondToggle = second.getByText('Ações da linha')
+    await expect.soft(firstToggle).toHaveAccessibleName(`Ações da linha 1 · ${fixture.labels[0]}`)
+    await expect.soft(secondToggle).toHaveAccessibleName(`Ações da linha 1 · ${fixture.labels[1]}`)
+
+    await secondToggle.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(second.getByRole('button', { name: 'Adicionar N cópias' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Adicionar cópias da linha' })
+    const context = `Linha 1 · ${fixture.labels[1]}`
+    await expect(dialog.getByRole('spinbutton', { name: 'Quantidade de cópias adicionais' })).toBeFocused()
+    await expect.soft(dialog).toHaveAccessibleDescription(context)
+    await expect.soft(dialog.getByText(context, { exact: true })).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(secondToggle).toBeFocused()
+  })
+}
+
+test('atualiza_ordinal_das_acoes_de_linha_ao_mover_inserir_e_remover_secoes', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Verso]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro', exact: true })
+  const verso = map.getByRole('region', { name: 'Verso', exact: true })
+  const ponte = map.getByRole('region', { name: 'Ponte', exact: true })
+  const versoActions = verso.getByText('Ações da linha')
+  const ponteActions = ponte.getByText('Ações da linha').first()
+
+  await expect(versoActions).toHaveAccessibleName('Ações da linha 1 · Seção 2 (Verso)')
+  await intro.getByText('Mais opções').click()
+  await intro.getByRole('button', { name: 'Adiar seção' }).click()
+  await expect(versoActions).toHaveAccessibleName('Ações da linha 1 · Seção 1 (Verso)')
+
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Ponte]\nA |')
+  await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+  await expect(ponteActions).toHaveAccessibleName('Ações da linha 1 · Seção 3 (Ponte)')
+
+  await intro.getByRole('button', { name: 'Remover seção' }).click()
+  await expect(intro).toHaveCount(0)
+  await expect(ponteActions).toHaveAccessibleName('Ações da linha 1 · Seção 2 (Ponte)')
+
+  await ponteActions.click()
+  await ponte.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Adicionar cópias da linha' })
+  await expect(dialog).toHaveAccessibleDescription('Linha 1 · Seção 2 (Ponte)')
+  await dialog.getByRole('spinbutton', { name: 'Quantidade de cópias adicionais' }).fill('2')
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(ponte.getByRole('listitem')).toHaveCount(3)
+  await expect(verso.getByRole('listitem')).toHaveCount(1)
+  await expect(ponteActions).toBeFocused()
+})
+
+test('mantem_menu_de_linha_com_rascunho_pendente_dentro_da_viewport_a_320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await addMap(page, '[Intro]\nC |')
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Final]\nG |')
+
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const actions = intro.getByText('Ações da linha')
+  const menu = intro.locator('.map-line-menu')
+  const guidance = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+  await expect(actions).toHaveAccessibleDescription(guidance)
+  await actions.focus()
+  await page.keyboard.press('Enter')
+  await expect(menu.getByText(guidance, { exact: true })).toBeVisible()
+  await expect(actions).toBeFocused()
+  await expect(menu.getByRole('button', { name: 'Duplicar linha' })).toBeDisabled()
+  await expect(menu.getByRole('button', { name: 'Adicionar N cópias' })).toBeDisabled()
+
+  const { left, right, viewportWidth, lineCount } = await menu.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(element.querySelector('.map-line-note')!)
+    return { left, right, viewportWidth: document.documentElement.clientWidth, lineCount: range.getClientRects().length }
+  })
+  expect(left, 'A borda esquerda do menu deve ficar dentro da viewport').toBeGreaterThanOrEqual(0)
+  expect(right, 'A borda direita do menu deve ficar dentro da viewport').toBeLessThanOrEqual(viewportWidth)
+  expect(lineCount).toBeGreaterThan(1)
+})
+
+test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_descartar', async ({ page }) => {
+  await addMap(page, '[Intro]\nA | D |')
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Ponte]\nG |')
+  await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Refrão]\nE |')
+  await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+  const undo = page.getByRole('button', { name: 'Desfazer', exact: true })
+  const redo = page.getByRole('button', { name: 'Refazer', exact: true })
+  await undo.click()
+
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+  const blockedText = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+
+  async function expectLineCopyBlocked() {
+    const toggle = intro.getByText('Ações da linha')
+    await expect(toggle).toHaveAccessibleDescription(blockedText)
+    await toggle.focus()
+    await page.keyboard.press('Enter')
+    const menu = intro.locator('.map-line-menu')
+    await expect(menu).toContainText(blockedText)
+    const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+    const addCopies = intro.getByRole('button', { name: 'Adicionar N cópias' })
+    await expect(duplicate).toBeDisabled()
+    await expect(duplicate).toHaveAccessibleDescription(blockedText)
+    await expect(addCopies).toBeDisabled()
+    await expect(addCopies).toHaveAccessibleDescription(blockedText)
+    // Também verifica proteção no manipulador caso o controle seja acionado programaticamente.
+    await duplicate.evaluate(button => {
+      const htmlButton = button as HTMLButtonElement
+      htmlButton.disabled = false
+      htmlButton.click()
+    })
+    await addCopies.evaluate(button => {
+      const htmlButton = button as HTMLButtonElement
+      htmlButton.disabled = false
+      htmlButton.click()
+    })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(intro.getByRole('listitem')).toHaveCount(2)
+    await expect(undo).toBeEnabled()
+    await expect(redo).toBeEnabled()
+    await toggle.click()
+  }
+
+  async function expectLineCopyEnabled() {
+    const toggle = intro.getByText('Ações da linha')
+    await toggle.click()
+    await expect(intro.locator('.map-line-menu')).not.toContainText(blockedText)
+    await expect(intro.getByRole('button', { name: 'Duplicar linha' })).toBeEnabled()
+    await expect(intro.getByRole('button', { name: 'Adicionar N cópias' })).toBeEnabled()
+    await toggle.click()
+  }
+
+  // 1. Entrada Rápida preenchida
+  const quickEntry = page.getByRole('textbox', { name: 'Notação dos acordes' })
+  await quickEntry.fill('[Final]\nB |')
+  await expectLineCopyBlocked()
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await expectLineCopyEnabled()
+
+  // 2. Mudança em Editar texto
+  await ponte.getByRole('button', { name: /Editar texto.*Ponte/ }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
+  await review.getByRole('textbox', { name: 'Notação do trecho' }).fill('[Ponte]\nEm |')
+  await expectLineCopyBlocked()
+  await review.getByRole('button', { name: 'Cancelar edição' }).click()
+  await expectLineCopyEnabled()
+
+  // 3. Alteração visual e transferência pendente
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  await visual.getByRole('textbox', { name: 'Nome da seção' }).fill('Intro revisada')
+  await expectLineCopyBlocked()
+  await visual.getByRole('textbox', { name: 'Nome da seção' }).fill('Intro')
+  await expectLineCopyEnabled()
+
+  const measure1Transfer = visual.getByRole('group', { name: 'Compasso 1' })
+  await measure1Transfer.getByText('Ações do compasso').click()
+  await measure1Transfer.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+  await expectLineCopyBlocked()
+  await visual.getByRole('button', { name: 'Cancelar edição' }).click()
+  await expectLineCopyEnabled()
+
+  // 4. Propriedades de acorde modificadas
+  await intro.getByRole('button', { name: 'A', exact: true }).click()
+  const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+  await inspector.getByRole('textbox', { name: 'Anotação do acorde' }).fill('Tema')
+  await expectLineCopyBlocked()
+  await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
+  await expect(intro.getByText('Tema')).toBeVisible()
+  await intro.getByText('Ações da linha').click()
+  await expect(intro.getByRole('button', { name: 'Duplicar linha' })).toBeEnabled()
+  await intro.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(4)
+})
+
+test('bloqueia_copias_com_formula_pendente_e_reativa_ao_aplicar_ou_restaurar', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const formula = page.getByRole('form', { name: 'Alterar fórmula de compasso' })
+  const numerator = formula.getByRole('spinbutton', { name: 'Numerador' })
+  const denominator = formula.getByRole('combobox', { name: 'Denominador' })
+  const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+  const addCopies = intro.getByRole('button', { name: 'Adicionar N cópias' })
+  const blockedText = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+
+  await expect(map.getByText('4/4', { exact: true })).toBeVisible()
+  await numerator.fill('3')
+  await intro.getByText('Ações da linha').click()
+  await expect(duplicate).toBeDisabled()
+  await expect(addCopies).toBeDisabled()
+  await expect(duplicate).toHaveAccessibleDescription(blockedText)
+  await expect(addCopies).toHaveAccessibleDescription(blockedText)
+  await expect(map.getByText('4/4', { exact: true })).toBeVisible()
+  await expect(intro.getByRole('listitem')).toHaveCount(1)
+
+  await formula.getByRole('button', { name: 'Aplicar fórmula' }).click()
+  await expect(map.getByText('3/4', { exact: true })).toBeVisible()
+  await expect(duplicate).toBeEnabled()
+  await expect(addCopies).toBeEnabled()
+
+  await denominator.selectOption('8')
+  await expect(duplicate).toBeDisabled()
+  await expect(addCopies).toBeDisabled()
+  await denominator.selectOption('4')
+  await expect(duplicate).toBeEnabled()
+  await expect(addCopies).toBeEnabled()
+  await duplicate.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(map.getByText('3/4', { exact: true })).toBeVisible()
+})
+
+test('revalida_formula_pendente_ao_confirmar_n_copias', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const formula = page.getByRole('form', { name: 'Alterar fórmula de compasso' })
+  const numerator = page.getByLabel('Numerador', { exact: true })
+  const lineActions = intro.getByText('Ações da linha').first()
+  await lineActions.click()
+  await intro.getByRole('button', { name: 'Adicionar N cópias' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const count = dialog.getByRole('spinbutton', { name: 'Quantidade de cópias adicionais' })
+  await count.fill('2')
+  // O diálogo é modal, então a edição concorrente do formulário é simulada via evento.
+  await numerator.evaluate((input: HTMLInputElement) => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setValue.call(input, '3')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(intro.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('alert')).toContainText('Aplique ou descarte o rascunho antes de copiar esta linha.')
+  await expect(map.getByText('4/4', { exact: true })).toBeVisible()
+
+  await formula.getByRole('button', { name: 'Aplicar fórmula' }).click()
+  await expect(map.getByText('3/4', { exact: true })).toBeVisible()
+  await lineActions.click()
+  await intro.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  await count.fill('2')
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(3)
+})
+
+test('reativa_duplicacao_ao_remover_compasso_novo_com_transferencia_pendente', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Ponte]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+  const lineActions = intro.getByText('Ações da linha').first()
+  const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  await draft.getByRole('button', { name: 'Adicionar compasso' }).click()
+  const newMeasure = draft.getByRole('group', { name: 'Compasso 2' })
+  await newMeasure.getByText('Ações do compasso').click()
+  await newMeasure.getByRole('combobox', { name: 'Mover para o fim da seção' }).selectOption({ label: 'Ponte' })
+
+  await lineActions.click()
+  await expect(duplicate).toBeDisabled()
+  await lineActions.click()
+  await newMeasure.getByRole('button', { name: 'Remover compasso' }).click()
+  await expect(newMeasure).toHaveCount(0)
+
+  await lineActions.click()
+  await expect(duplicate).toBeEnabled()
+  await duplicate.click()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('C')
+  await expect(ponte.getByRole('listitem')).toHaveCount(1)
+  await expect(draft).toBeVisible()
+})
+
+test('destino_excluido_exige_descarte_e_reativa_as_duas_acoes_de_copia', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Alvo]\nD |\n[Outra]\nE |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro', exact: true })
+  const target = map.getByRole('region', { name: 'Alvo', exact: true })
+  const line = intro.getByText('Ações da linha', { exact: true }).first()
+  const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+  const copies = intro.getByRole('button', { name: 'Adicionar N cópias' })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  const measure = draft.getByRole('group', { name: 'Compasso 1' })
+  const actions = measure.getByText('Ações do compasso', { exact: true })
+  const destination = measure.getByRole('combobox', { name: 'Mover para o fim da seção' })
+  await actions.click()
+  await destination.selectOption({ label: 'Alvo' })
+  await destination.press('Escape')
+
+  await target.getByText('Mais opções').click()
+  await target.getByRole('button', { name: 'Remover seção' }).click()
+  await expect(target).toHaveCount(0)
+  await expect(destination).toBeHidden()
+  const warning = measure.getByRole('alert')
+  await expect(warning).toHaveText('A seção de destino foi removida do mapa.')
+  await line.click()
+  await expect(duplicate).toBeDisabled()
+  await expect(copies).toBeDisabled()
+
+  await actions.click()
+  await expect(destination.locator('option:checked')).toHaveText('Destino indisponível')
+  await expect(destination).toHaveAttribute('aria-invalid', 'true')
+  await expect(destination).toHaveAccessibleDescription('A seção de destino foi removida do mapa.')
+  await measure.getByRole('button', { name: 'Descartar transferência' }).press('Enter')
+  await expect(actions).toBeFocused()
+  await expect(warning).toHaveCount(0)
+  await expect(destination.locator('option:checked')).toHaveText('Manter nesta seção')
+  await expect(duplicate).toBeEnabled()
+  await expect(copies).toBeEnabled()
+
+  await copies.click()
+  const dialog = page.getByRole('dialog', { name: 'Adicionar cópias da linha' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(line).toBeFocused()
+  await line.press('Enter')
+  await duplicate.click()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('C')
+
+  const undo = page.getByRole('button', { name: 'Desfazer', exact: true })
+  const redo = page.getByRole('button', { name: 'Refazer', exact: true })
+  await undo.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(1)
+  await expect(target).toHaveCount(0)
+  await undo.click()
+  await expect(target.getByRole('button', { name: 'D', exact: true })).toBeVisible()
+  await expect(draft).toHaveCount(0)
+  await redo.click()
+  await expect(target).toHaveCount(0)
+  await redo.click()
+  await page.reload()
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(target).toHaveCount(0)
+})
+
+test('destino_excluido_preserva_outras_transferencias_e_o_bloqueio_de_revisao_antiga', async ({ page }) => {
+  await addMap(page, '[Intro]\nC | F | G |\n[Alvo]\nD |\n[Outra]\nE |\n[Fim]\nB |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro', exact: true })
+  const target = map.getByRole('region', { name: 'Alvo', exact: true })
+  const other = map.getByRole('region', { name: 'Outra', exact: true })
+  const line = intro.getByText('Ações da linha', { exact: true })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  const annotation = draft.getByRole('textbox', { name: 'Anotação da seção' })
+  await annotation.fill('Rascunho adicional')
+  const measures = [1, 2, 3].map(index => draft.getByRole('group', { name: `Compasso ${index}` }))
+  const destinations = measures.map(measure => measure.getByRole('combobox', { name: 'Mover para o fim da seção' }))
+  for (const [index, measure] of measures.entries()) {
+    await measure.getByText('Ações do compasso', { exact: true }).click()
+    await destinations[index].selectOption({ label: index === 2 ? 'Outra' : 'Alvo' })
+  }
+
+  await other.getByText('Mais opções').click()
+  await other.getByRole('button', { name: 'Adiar seção' }).click()
+  await expect(destinations[2].locator('option:checked')).toHaveText('Outra')
+  await target.getByText('Mais opções').click()
+  await target.getByRole('button', { name: 'Remover seção' }).click()
+  await expect(draft.getByRole('alert')).toHaveCount(2)
+
+  await measures[0].getByRole('button', { name: 'Descartar transferência' }).click()
+  await expect(draft.getByRole('alert')).toHaveCount(1)
+  await expect(destinations[1].locator('option:checked')).toHaveText('Destino indisponível')
+  await expect(destinations[2].locator('option:checked')).toHaveText('Outra')
+  await destinations[1].selectOption({ label: 'Fim' })
+  await expect(draft.getByRole('alert')).toHaveCount(0)
+  await expect(destinations[1].locator('option:checked')).toHaveText('Fim')
+
+  await line.click()
+  const duplicate = intro.getByRole('button', { name: 'Duplicar linha' })
+  const copies = intro.getByRole('button', { name: 'Adicionar N cópias' })
+  await expect(duplicate).toBeDisabled()
+  await expect(copies).toBeDisabled()
+  await draft.getByRole('button', { name: 'Aplicar seção' }).click()
+  await expect(page.getByRole('alert')).toContainText('O mapa mudou. Reabra o trecho antes de aplicar.')
+  await expect(intro.getByRole('listitem')).toHaveCount(3)
+  await expect(other.getByRole('listitem')).toHaveCount(1)
+  await expect(annotation).toHaveValue('Rascunho adicional')
+
+  await destinations[1].selectOption({ label: 'Manter nesta seção' })
+  await destinations[2].selectOption({ label: 'Manter nesta seção' })
+  await expect(duplicate).toBeDisabled()
+  await expect(copies).toBeDisabled()
+  await annotation.fill('')
+  await expect(duplicate).toBeEnabled()
+  await expect(copies).toBeEnabled()
+})
+
+test('destino_excluido_continua_invalido_com_homonimo_e_pode_ser_descartado_sem_outras_secoes', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Alvo]\nD |\n[Alvo]\nE |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro', exact: true })
+  const targets = map.getByRole('region', { name: 'Alvo', exact: true })
+  const removed = targets.filter({ has: page.getByRole('button', { name: 'D', exact: true }) })
+  const remaining = targets.filter({ has: page.getByRole('button', { name: 'E', exact: true }) })
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const draft = page.getByRole('region', { name: 'Editar visualmente' })
+  const actions = draft.getByText('Ações do compasso', { exact: true })
+  const destination = draft.getByRole('combobox', { name: 'Mover para o fim da seção' })
+  const discard = draft.getByRole('button', { name: 'Descartar transferência' })
+  await actions.click()
+  await destination.selectOption({ label: 'Alvo · seção 2' })
+  await removed.getByText('Mais opções').click()
+  await removed.getByRole('button', { name: 'Remover seção' }).click()
+  await expect(destination.getByRole('option', { name: 'Alvo', exact: true })).toBeEnabled()
+  await expect(destination.locator('option:checked')).toHaveText('Destino indisponível')
+
+  await remaining.getByText('Mais opções').click()
+  await remaining.getByRole('button', { name: 'Remover seção' }).click()
+  await expect(destination).toHaveCount(0)
+  await expect(discard).toBeVisible()
+  await discard.press('Space')
+  await expect(actions).toBeFocused()
+  await expect(draft.getByRole('alert')).toHaveCount(0)
+  await intro.getByText('Ações da linha', { exact: true }).click()
+  await expect(intro.getByRole('button', { name: 'Duplicar linha' })).toBeEnabled()
+})
+
+test('permite_copiar_com_editor_aberto_sem_mudancas_e_atualiza_revisao', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Ponte]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  await intro.getByText('Ações da linha').click()
+  await intro.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+
+  await visual.getByRole('textbox', { name: 'Nome da seção' }).fill('Introdução')
+  await visual.getByRole('button', { name: 'Aplicar seção' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  const introUpdated = map.getByRole('region', { name: 'Introdução' })
+  await expect(introUpdated).toBeVisible()
+  await expect(introUpdated.getByRole('listitem')).toHaveCount(2)
+
+  await ponte.getByRole('button', { name: /Editar texto.*Ponte/ }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
+  await ponte.getByText('Ações da linha').click()
+  await ponte.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(ponte.getByRole('listitem')).toHaveCount(2)
+
+  const reviewField = review.getByRole('textbox', { name: 'Notação do trecho' })
+  await expect(reviewField).toHaveValue('[Ponte]\nG |\nG |')
+  await reviewField.fill('[Ponte]\nG |\nG |\nAm |')
+  await review.getByRole('button', { name: 'Aplicar texto' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(ponte.getByRole('listitem')).toHaveCount(3)
+  await expect(ponte.getByRole('listitem', { name: 'Compasso 3' })).toContainText('Am')
+
+  await introUpdated.getByRole('button', { name: /Editar texto.*Introdução/ }).click()
+  await ponte.getByText('Ações da linha').first().click()
+  await ponte.getByRole('button', { name: 'Duplicar linha' }).first().click()
+  await expect(ponte.getByRole('listitem')).toHaveCount(4)
+  await expect(reviewField).toHaveValue('[Introdução]\nC |\nC |')
+  await reviewField.fill('[Introdução]\nC |\nDm |')
+  await review.getByRole('button', { name: 'Aplicar texto' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(introUpdated.getByRole('listitem', { name: 'Compasso 2' })).toContainText('Dm')
+})
+
+test('adiciona_n_copias_pelo_teclado_com_validacao_escape_e_historico', async ({ page }) => {
+  await page.addInitScript(() => {
+    let calls = 0
+    const original = crypto.randomUUID.bind(crypto)
+    Object.defineProperty(window, '__uuidCalls', { get: () => calls })
+    crypto.randomUUID = () => {
+      calls += 1
+      return original()
+    }
+  })
+
+  await addMap(page, '[Intro]\nC |\n% | G |\n% |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const line2Toggle = intro.getByText('Ações da linha').nth(1)
+
+  await line2Toggle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  const addCopiesButton = intro.getByRole('button', { name: 'Adicionar N cópias' })
+  await expect(addCopiesButton).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  const countField = dialog.getByLabel('Quantidade de cópias adicionais')
+  await expect(countField).toBeFocused()
+
+  const callsBeforeInvalid = await page.evaluate(() => (window as unknown as { __uuidCalls: number }).__uuidCalls)
+  for (const invalidValue of ['', '0', '-2', '1.5', '21']) {
+    await countField.fill(invalidValue)
+    await countField.press('Enter')
+    await expect(dialog).toBeVisible()
+    await expect(countField).toHaveAttribute('aria-invalid', 'true')
+    await expect(countField).toHaveAccessibleDescription(/1.*20/)
+  }
+  const callsAfterInvalid = await page.evaluate(() => (window as unknown as { __uuidCalls: number }).__uuidCalls)
+  expect(callsAfterInvalid).toBe(callsBeforeInvalid)
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(line2Toggle).toBeFocused()
+  await expect(intro.getByRole('listitem')).toHaveCount(4)
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(countField).toBeFocused()
+  await countField.fill('3')
+  await countField.press('Enter')
+
+  await expect(dialog).toHaveCount(0)
+  await expect(line2Toggle).toBeFocused()
+  await expect(page.locator('.entry-status')).toContainText(/3 cópias/i)
+
+  await expect(intro.getByRole('listitem')).toHaveCount(10)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 2' })).toContainText('%')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 4' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 5' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 6' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 7' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 8' })).toContainText('C')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 9' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 10' })).toContainText('%')
+
+  const boxes = await Promise.all([2, 4, 5, 6, 7, 8, 9, 10].map(n =>
+    intro.getByRole('listitem', { name: `Compasso ${n}` }).boundingBox(),
+  ))
+  const [m2, m4, m5, m6, m7, m8, m9, m10] = boxes
+  expect(m4!.y).toBeGreaterThan(m2!.y)
+  expect(Math.abs(m5!.y - m4!.y)).toBeLessThanOrEqual(1)
+  expect(m5!.x).toBeGreaterThan(m4!.x)
+  expect(m6!.y).toBeGreaterThan(m4!.y)
+  expect(Math.abs(m7!.y - m6!.y)).toBeLessThanOrEqual(1)
+  expect(m7!.x).toBeGreaterThan(m6!.x)
+  expect(m8!.y).toBeGreaterThan(m6!.y)
+  expect(Math.abs(m9!.y - m8!.y)).toBeLessThanOrEqual(1)
+  expect(m9!.x).toBeGreaterThan(m8!.x)
+  expect(m10!.y).toBeGreaterThan(m8!.y)
+
+  const undo = page.getByRole('button', { name: 'Desfazer', exact: true })
+  const redo = page.getByRole('button', { name: 'Refazer', exact: true })
+  await undo.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(4)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 4' })).toContainText('%')
+  await redo.click()
+  await expect(intro.getByRole('listitem')).toHaveCount(10)
+  await expect(intro.getByRole('listitem', { name: 'Compasso 9' })).toContainText('G')
+  await expect(intro.getByRole('listitem', { name: 'Compasso 10' })).toContainText('%')
+})
+
+test('bloqueia_adicionar_n_copias_em_rascunho_sujo_e_aplica_apos_concluir_ou_com_editor_limpo', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n[Ponte]\nG |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const ponte = map.getByRole('region', { name: 'Ponte' })
+  const blockedText = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+
+  await intro.getByRole('button', { name: /Editar visualmente.*Intro/ }).click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  await visual.getByRole('textbox', { name: 'Nome da seção' }).fill('Intro revisada')
+
+  await intro.getByText('Ações da linha').click()
+  await expect(intro.locator('.map-line-menu')).toContainText(blockedText)
+  await expect(intro.getByRole('button', { name: 'Adicionar N cópias' })).toBeDisabled()
+  await intro.getByText('Ações da linha').click()
+
+  await visual.getByRole('button', { name: 'Aplicar seção' }).click()
+  const introUpdated = map.getByRole('region', { name: 'Intro revisada' })
+  await introUpdated.getByText('Ações da linha').click()
+  await introUpdated.getByRole('button', { name: 'Adicionar N cópias' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const countField = dialog.getByLabel('Quantidade de cópias adicionais')
+  await expect(countField).toBeFocused()
+  await countField.fill('2')
+  // Simula rascunho pendente criado antes da confirmação do diálogo para exercitar a revalidação no manipulador.
+  await page.evaluate(() => {
+    const textarea = document.querySelector<HTMLTextAreaElement>('textarea[placeholder*="Intro"]')
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+    if (!textarea || !setter) throw new Error('Campo de entrada rápida não encontrado.')
+    setter.call(textarea, '[Extra]\nF |')
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText(blockedText)
+  await expect(introUpdated.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+
+  await introUpdated.getByText('Ações da linha').click()
+  await introUpdated.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  await expect(countField).toBeFocused()
+  await countField.fill('2')
+  await dialog.getByRole('button', { name: 'Adicionar cópias' }).click()
+  await expect(introUpdated.getByRole('listitem')).toHaveCount(3)
+
+  await ponte.getByRole('button', { name: /Editar texto.*Ponte/ }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
+  await ponte.getByText('Ações da linha').click()
+  await ponte.getByRole('button', { name: 'Adicionar N cópias' }).click()
+  await expect(countField).toBeFocused()
+  await countField.fill('2')
+  await countField.press('Enter')
+  await expect(ponte.getByRole('listitem')).toHaveCount(3)
+
+  const reviewField = review.getByRole('textbox', { name: 'Notação do trecho' })
+  await expect(reviewField).toHaveValue('[Ponte]\nG |\nG |\nG |')
+  await reviewField.fill('[Ponte]\nG |\nG |\nG |\nAm |')
+  await review.getByRole('button', { name: 'Aplicar texto' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(ponte.getByRole('listitem')).toHaveCount(4)
+  await expect(ponte.getByRole('listitem', { name: 'Compasso 4' })).toContainText('Am')
+})
+
+test('compacta_formulario_visual_no_desktop_empilha_em_largura_estreita_e_navega_acoes_recolhidas', async ({ page }) => {
+  await addMap(page, '[Intro]\nC F |\nG |\n[Ponte]\nD |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const editIntro = intro.getByRole('button', { name: /Editar visualmente.*Intro/ })
+
+  await editIntro.click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  const nameField = visual.getByRole('textbox', { name: 'Nome da seção' })
+  const annotationField = visual.getByRole('textbox', { name: 'Anotação da seção' })
+  await expect(nameField).toBeFocused()
+
+  const [nameBox, annotationBox] = await Promise.all([nameField.boundingBox(), annotationField.boundingBox()])
+  expect(Math.abs(annotationBox!.y - nameBox!.y)).toBeLessThanOrEqual(2)
+  expect(annotationBox!.x).toBeGreaterThan(nameBox!.x)
+
+  const measure1 = visual.getByRole('group', { name: 'Compasso 1' })
+  const measure2 = visual.getByRole('group', { name: 'Compasso 2' })
+  const m1Chord1 = measure1.getByRole('textbox', { name: 'Cifra do acorde 1' })
+  const m1Chord2 = measure1.getByRole('textbox', { name: 'Cifra do acorde 2' })
+  const [m1c1Box, m1c2Box] = await Promise.all([m1Chord1.boundingBox(), m1Chord2.boundingBox()])
+  expect(Math.abs(m1c2Box!.y - m1c1Box!.y)).toBeLessThanOrEqual(2)
+  expect(m1c2Box!.x).toBeGreaterThan(m1c1Box!.x)
+
+  for (const measure of [measure1, measure2]) {
+    await expect(measure.getByRole('button', { name: 'Antecipar compasso' })).toBeHidden()
+    await expect(measure.getByRole('button', { name: 'Adiar compasso' })).toBeHidden()
+    await expect(measure.getByRole('button', { name: 'Remover compasso' })).toBeHidden()
+    await expect(measure.getByRole('combobox', { name: 'Mover para o fim da seção' })).toBeHidden()
+  }
+
+  const measure1Toggle = measure1.getByText('Ações do compasso')
+  const measure2Toggle = measure2.getByText('Ações do compasso')
+  await expect(measure1Toggle).toHaveAccessibleName(/Ações do compasso 1/)
+  await expect(measure2Toggle).toHaveAccessibleName(/Ações do compasso 2/)
+
+  await measure1.getByRole('button', { name: 'Adicionar acorde' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(measure1Toggle).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(measure2.getByRole('textbox', { name: 'Cifra do acorde 1' })).toBeFocused()
+
+  await measure2Toggle.focus()
+  await page.keyboard.press('Enter')
+  const moveBack = measure2.getByRole('button', { name: 'Antecipar compasso' })
+  const removeMeasure = measure2.getByRole('button', { name: 'Remover compasso' })
+  const transferSelect = measure2.getByRole('combobox', { name: 'Mover para o fim da seção' })
+  await expect(moveBack).toBeVisible()
+  await expect(removeMeasure).toBeVisible()
+  await expect(transferSelect).toBeVisible()
+
+  await page.keyboard.press('Tab')
+  await expect(moveBack).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(removeMeasure).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(transferSelect).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(moveBack).toBeHidden()
+  await expect(measure2Toggle).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(visual.getByRole('button', { name: 'Adicionar compasso' })).toBeFocused()
+
+  await measure2Toggle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(moveBack).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(visual.getByRole('group', { name: 'Compasso 1' }).getByRole('textbox', { name: 'Cifra do acorde 1' })).toHaveValue('G')
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true)
+
+  await visual.getByRole('button', { name: 'Aplicar seção' }).click()
+  await expect(editIntro).toBeFocused()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 1' })).toContainText('G')
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await editIntro.click()
+  await expect(nameField).toBeFocused()
+  const [narrowNameBox, narrowAnnotationBox] = await Promise.all([nameField.boundingBox(), annotationField.boundingBox()])
+  expect(narrowAnnotationBox!.y).toBeGreaterThan(narrowNameBox!.y)
+
+  const narrowMeasure2 = visual.getByRole('group', { name: 'Compasso 2' })
+  const [nC1Box, nC2Box] = await Promise.all([
+    narrowMeasure2.getByRole('textbox', { name: 'Cifra do acorde 1' }).boundingBox(),
+    narrowMeasure2.getByRole('textbox', { name: 'Cifra do acorde 2' }).boundingBox(),
+  ])
+  expect(nC2Box!.y).toBeGreaterThan(nC1Box!.y)
+
+  await narrowMeasure2.getByText('Ações do compasso').click()
+  await expect(narrowMeasure2.getByRole('combobox', { name: 'Mover para o fim da seção' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  await visual.getByRole('button', { name: 'Cancelar edição' }).press('Enter')
+  await expect(editIntro).toBeFocused()
+})
+
+test('mantem_erro_visivel_junto_ao_compasso_com_acoes_recolhidas', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |\n% |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const editIntro = intro.getByRole('button', { name: /Editar visualmente.*Intro/ })
+
+  await editIntro.click()
+  const visual = page.getByRole('region', { name: 'Editar visualmente' })
+  const applySection = visual.getByRole('button', { name: 'Aplicar seção' })
+
+  await visual.getByRole('button', { name: 'Adicionar compasso' }).click()
+  const measure3 = visual.getByRole('group', { name: 'Compasso 3' })
+  await applySection.click()
+
+  await expect(measure3.getByRole('button', { name: 'Remover compasso' })).toBeHidden()
+  await expect(measure3.locator('.draft-error')).toBeVisible()
+  await expect(measure3.locator('.draft-error')).toContainText('Adicione um acorde ou uma repetição ao compasso.')
+  await expect(measure3).toHaveAccessibleDescription(/Adicione um acorde ou uma repetição ao compasso\./)
+
+  await measure3.getByRole('button', { name: 'Adicionar acorde' }).click()
+  await applySection.click()
+
+  const chordField = measure3.getByRole('textbox', { name: 'Cifra do acorde 1' })
+  await expect(measure3.getByRole('button', { name: 'Remover compasso' })).toBeHidden()
+  await expect(measure3.locator('.draft-error')).toBeVisible()
+  await expect(measure3.locator('.draft-error')).toContainText('Informe o símbolo do acorde.')
+  await expect(chordField).toHaveAttribute('aria-invalid', 'true')
+
+  await chordField.fill('G')
+  await applySection.click()
+  await expect(intro.getByRole('listitem', { name: 'Compasso 3' })).toContainText('G')
+  await expect(editIntro).toBeFocused()
 })

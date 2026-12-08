@@ -1,6 +1,6 @@
 import type { Diagnostic, Result } from '../../domain/music/diagnostics'
 import { scaleDuration } from '../../domain/music/duration'
-import { resolveRepeats, sameEffectiveChords, type EffectiveChord } from '../../domain/music/repeats'
+import { memoizeRepeatComparison, resolveRepeats, sameEffectiveChords, type EffectiveChord } from '../../domain/music/repeats'
 import type { Measure, SongDocument } from '../../domain/music/song'
 import { createAppearanceMap } from '../../domain/presentation/presentation'
 import { validateProject, type Project } from '../document/project'
@@ -131,8 +131,14 @@ function compareRepeats(
   possibleRepeatSources?: ReadonlyMap<string, readonly string[]>,
 ): RepeatImpact[] {
   const previousRepeats = resolveRepeats(current)
-  const nextRepeats = resolveRepeats(candidate)
+  // New repeats can only have an impact when a text edit matched them to a previous repeat.
+  const nextRepeats = resolveRepeats(candidate, eventId =>
+    previousRepeats.has(eventId) || possibleRepeatSources?.has(eventId) === true,
+  )
   const impacts: RepeatImpact[] = []
+  const compareContent = memoizeRepeatComparison<EffectiveChord>((before, after) =>
+    sameRepeatContent(before, after, current.timeSignature.denominator, candidate.timeSignature.denominator),
+  )
 
   for (const section of candidate.sections) {
     for (const measure of section.measures) {
@@ -145,7 +151,7 @@ function compareRepeats(
       const location = { eventId: event.id, sectionId: section.id, measureId: measure.id }
 
       if (before !== undefined) {
-        if (!sameRepeatContent(before, after, current.timeSignature.denominator, candidate.timeSignature.denominator)) {
+        if (!compareContent(before, after)) {
           impacts.push({ ...location, before, after })
         }
         continue
@@ -153,8 +159,7 @@ function compareRepeats(
 
       for (const possiblePreviousEventId of possibleRepeatSources?.get(event.id) ?? []) {
         const possibleBefore = previousRepeats.get(possiblePreviousEventId)
-        if (possibleBefore !== undefined
-          && !sameRepeatContent(possibleBefore, after, current.timeSignature.denominator, candidate.timeSignature.denominator)) {
+        if (possibleBefore !== undefined && !compareContent(possibleBefore, after)) {
           impacts.push({ ...location, before: possibleBefore, after, possiblePreviousEventId })
         }
       }

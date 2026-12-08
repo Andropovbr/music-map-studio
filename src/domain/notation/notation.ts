@@ -1,9 +1,9 @@
 import type { Result } from '../music/diagnostics'
 import { formatDuration, parseDuration } from '../music/duration'
-import type { ChordEvent, RepeatMeasureEvent, Section } from '../music/song'
+import { measureLines, type ChordEvent, type RepeatMeasureEvent, type Section } from '../music/song'
 
 export type NotationEvent = Omit<ChordEvent, 'id' | 'annotation'> | Omit<RepeatMeasureEvent, 'id'>
-export type NotationMeasure = Readonly<{ events: readonly NotationEvent[] }>
+export type NotationMeasure = Readonly<{ events: readonly NotationEvent[]; lineBreakBefore?: true }>
 export type NotationSection = Readonly<{ name: string; measures: readonly NotationMeasure[] }>
 
 const note = '[A-G][#b♯♭]?'
@@ -95,14 +95,19 @@ export function parseNotation(text: string): Result<readonly NotationSection[]> 
     }
 
     let events: NotationEvent[] = []
+    let isNewLine = section.measures.length > 0
+    function pushMeasure() {
+      section!.measures.push(isNewLine ? { events, lineBreakBefore: true } : { events })
+      isNewLine = false
+      events = []
+    }
     for (const { 0: token, 1: quotedPrefix, index: tokenIndex } of rawLine.matchAll(measureToken)) {
       const column = tokenIndex + 1
       if (token === '|') {
         if (events.length === 0) {
           return syntaxError('empty-measure', 'Adicione um acorde ou uma repetição ao compasso.', line, column)
         }
-        section.measures.push({ events })
-        events = []
+        pushMeasure()
         continue
       }
 
@@ -113,7 +118,7 @@ export function parseNotation(text: string): Result<readonly NotationSection[]> 
       }
       events.push(event.value)
     }
-    if (events.length > 0) section.measures.push({ events })
+    if (events.length > 0) pushMeasure()
   }
 
   return { ok: true, value: sections }
@@ -140,7 +145,9 @@ export function formatNotation(sections: readonly Section[]): string {
       : section.name
     const header = `[${name}]`
     if (section.measures.length === 0) return header
-    const measures = section.measures.map(measure => `${measure.events.map(formatEvent).join(' ')} |`)
-    return `${header}\n${measures.join(' ')}`
+    const lines = measureLines(section.measures).map(line =>
+      line.map(measure => `${measure.events.map(formatEvent).join(' ')} |`).join(' '),
+    )
+    return `${header}\n${lines.join('\n')}`
   }).join('\n\n')
 }

@@ -68,7 +68,7 @@ test('exporta_recarrega_e_reabre_projeto_personalizado', async ({ page }, testIn
   expect(styledChord).toMatchObject({ symbol: 'F', duration: { numerator: 1, denominator: 3 }, annotation: 'Tocar tema do teclado' })
   expect(original.presentation.chords[styledChord.id]).toEqual({ color: '#ff0000', bold: true, underline: true })
 
-  await intro.getByText('Opções da seção').click()
+  await intro.getByText('Mais opções').click()
   await intro.getByRole('button', { name: 'Adiar seção' }).click()
   const moved = await exportProject(page)
   expect(moved.song.sections).toEqual([...original.song.sections].reverse())
@@ -97,6 +97,51 @@ test('exporta_recarrega_e_reabre_projeto_personalizado', async ({ page }, testIn
   expect(await exportProject(page)).toEqual(original)
   await page.reload()
   expect(await exportProject(page)).toEqual(original)
+})
+
+test('preto_explicito_persiste_no_json_e_respeita_desfazer_e_refazer', async ({ page }) => {
+  await page.goto('/')
+  await addMap(page, '[Intro]\nC | G |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const chord = map.getByRole('button', { name: 'C', exact: true })
+  await chord.click()
+  const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+  const hex = inspector.getByRole('textbox', { name: 'Cor', exact: true })
+  const apply = inspector.getByRole('button', { name: 'Aplicar propriedades' })
+
+  const before = await exportProject(page)
+  const chordId = before.song.sections[0].measures[0].events[0].id
+  expect(before.presentation.chords[chordId]).toBeUndefined()
+  const useBlack = inspector.getByRole('button', { name: 'Usar o preto exibido' })
+  await expect(useBlack).toBeVisible()
+  await useBlack.click()
+  await expect(hex).toHaveValue('#000000')
+  expect(await exportProject(page)).toEqual(before)
+  await apply.click()
+  await expect(chord).toHaveCSS('color', 'rgb(0, 0, 0)')
+  const after = await exportProject(page)
+  expect(after.presentation.chords[chordId]).toEqual({ color: '#000000' })
+
+  await historyButton(page, 'Desfazer').click()
+  await expect(hex).toHaveValue('')
+  expect(await exportProject(page)).toEqual(before)
+  await historyButton(page, 'Refazer').click()
+  await expect(hex).toHaveValue('#000000')
+  expect(await exportProject(page)).toEqual(after)
+  await page.reload()
+  await expect(chord).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await chord.click()
+  await expect(hex).toHaveValue('#000000')
+  await hex.fill('#2266cc')
+  await apply.click()
+  await expect(chord).toHaveCSS('color', 'rgb(34, 102, 204)')
+
+  await openProject(page, JSON.stringify(after))
+  await page.getByRole('dialog', { name: 'Substituir o projeto?' }).getByRole('button', { name: 'Substituir projeto' }).click()
+  await expect(chord).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await chord.click()
+  await expect(hex).toHaveValue('#000000')
+  expect(await exportProject(page)).toEqual(after)
 })
 
 test('importacao_invalida_ou_cancelada_preserva_versao', async ({ page, context }) => {
@@ -457,4 +502,35 @@ test('arquivo_invalido_nao_interrompe_edicao_durante_leitura_atrasada', async ({
   await expect.soft(historyButton(page, 'Desfazer')).toBeDisabled()
   await expect(title).toBeFocused()
   await expect(title).toHaveValue('Título pendente durante a leitura')
+})
+
+test('exporta_reimporta_e_preserva_quebras_explicitas_e_compatibilidade_v1', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await addMap(page, '[Intro]\nC |\n% | G |')
+  const exportedFile = testInfo.outputPath('mapa-com-quebra.json')
+  const exported = await exportProject(page, exportedFile)
+
+  expect(exported.schemaVersion).toBe(1)
+  expect(exported.song.sections[0]?.measures[0]).not.toHaveProperty('lineBreakBefore')
+  expect(exported.song.sections[0]?.measures[1]?.lineBreakBefore).toBe(true)
+  expect(exported.song.sections[0]?.measures[2]).not.toHaveProperty('lineBreakBefore')
+
+  await openProject(page, JSON.stringify(importedProject))
+  await page.getByRole('dialog', { name: 'Substituir o projeto?' }).getByRole('button', { name: 'Substituir projeto' }).click()
+  await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Projeto importado')
+
+  await openProject(page, await readFile(exportedFile, 'utf8'))
+  await page.getByRole('dialog', { name: 'Substituir o projeto?' }).getByRole('button', { name: 'Substituir projeto' }).click()
+  const intro = page.getByRole('region', { name: 'Intro' })
+  const [b1, b2, b3] = await Promise.all([
+    intro.getByRole('listitem', { name: 'Compasso 1' }).boundingBox(),
+    intro.getByRole('listitem', { name: 'Compasso 2' }).boundingBox(),
+    intro.getByRole('listitem', { name: 'Compasso 3' }).boundingBox(),
+  ])
+  expect(b2!.y).toBeGreaterThan(b1!.y)
+  expect(Math.abs(b3!.y - b2!.y)).toBeLessThanOrEqual(1)
+
+  const invalidText = (await readFile(exportedFile, 'utf8')).replace('"lineBreakBefore": true', '"lineBreakBefore": false')
+  await openProject(page, invalidText)
+  await expect(page.getByRole('alert')).toContainText('song.sections[0].measures[1].lineBreakBefore')
 })

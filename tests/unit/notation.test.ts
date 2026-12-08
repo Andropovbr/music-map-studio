@@ -25,10 +25,13 @@ test('usa_linhas_completas_em_varias_secoes', () => {
     value: [
       { name: 'Intro', measures: [
         { events: [{ kind: 'chord', symbol: 'C#m' }] },
-        { events: [
-          { kind: 'chord', symbol: 'Bb', duration: { numerator: 3, denominator: 2 } },
-          { kind: 'chord', symbol: 'F#7' },
-        ] },
+        {
+          events: [
+            { kind: 'chord', symbol: 'Bb', duration: { numerator: 3, denominator: 2 } },
+            { kind: 'chord', symbol: 'F#7' },
+          ],
+          lineBreakBefore: true,
+        },
       ] },
       { name: 'Verso 1', measures: [{ events: [{ kind: 'chord', symbol: 'D/F#' }] }] },
     ],
@@ -191,5 +194,54 @@ test.each([
   ['  ["A\\q"]\nA', 1, 4],
   ['["Ponte]\nA', 1, 2],
 ])('localiza_erros_em_notacao_com_aspas %j', (input, line, column) => {
+  expect(parseNotation(input)).toMatchObject({ ok: false, issues: [{ line, column }] })
+})
+
+test('preserva quebras explícitas entre linhas e emite texto canônico com LF', () => {
+  const parsed = parseNotation('[Intro]\nC |\n% | G |')
+  expect(parsed).toEqual({
+    ok: true,
+    value: [{
+      name: 'Intro',
+      measures: [
+        { events: [{ kind: 'chord', symbol: 'C' }] },
+        { events: [{ kind: 'repeat' }], lineBreakBefore: true },
+        { events: [{ kind: 'chord', symbol: 'G' }] },
+      ],
+    }],
+  })
+  expect(parsed.ok && parsed.value[0].measures[0]).not.toHaveProperty('lineBreakBefore')
+
+  const mixedSeparators = parseNotation('[Intro]\r\n\r\nC |\r% | G\r\n  \nA |')
+  expect(mixedSeparators).toEqual({
+    ok: true,
+    value: [{
+      name: 'Intro',
+      measures: [
+        { events: [{ kind: 'chord', symbol: 'C' }] },
+        { events: [{ kind: 'repeat' }], lineBreakBefore: true },
+        { events: [{ kind: 'chord', symbol: 'G' }] },
+        { events: [{ kind: 'chord', symbol: 'A' }], lineBreakBefore: true },
+      ],
+    }],
+  })
+
+  const section: Section = {
+    id: 'intro',
+    name: 'Intro',
+    measures: [
+      { id: 'm1', events: [{ id: 'e1', kind: 'chord', symbol: 'C' }] },
+      { id: 'm2', events: [{ id: 'e2', kind: 'repeat' }], lineBreakBefore: true },
+      { id: 'm3', events: [{ id: 'e3', kind: 'chord', symbol: 'G' }] },
+      { id: 'm4', events: [{ id: 'e4', kind: 'chord', symbol: 'A' }], lineBreakBefore: true },
+    ],
+  }
+  expect(formatNotation([section])).toBe('[Intro]\nC |\n% | G |\nA |')
+})
+
+test.each([
+  ['[Intro]\r\nC |\r\n  | G |', 3, 3],
+  ['[Intro]\rC |\r\n\r\nA % |', 4, 3],
+])('preserva diagnósticos de posição com CRLF, CR e linhas vazias %j', (input, line, column) => {
   expect(parseNotation(input)).toMatchObject({ ok: false, issues: [{ line, column }] })
 })

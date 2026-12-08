@@ -118,11 +118,17 @@ function readEvent(value: unknown, path: string): MeasureEvent {
   }
 }
 
+function readLineBreakBefore(value: unknown, path: string): true {
+  if (value !== true) invalidField(path, 'Informe true ou omita a quebra de linha.')
+  return true
+}
+
 function readMeasure(value: unknown, path: string): Measure {
   const measure = readObject(value, path)
   return {
     id: readString(measure.id, `${path}.id`),
     events: readList(measure.events, `${path}.events`, readEvent),
+    ...optionalField(measure, 'lineBreakBefore', path, readLineBreakBefore),
   }
 }
 

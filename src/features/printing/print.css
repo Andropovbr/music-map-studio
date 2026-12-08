@@ -36,6 +36,11 @@
 
 .print-section-start {
   break-inside: avoid;
+  break-after: avoid;
+}
+
+.print-line + .print-line {
+  margin-block-start: 1mm;
 }
 
 .print-section h3 {
@@ -57,9 +62,8 @@
   break-inside: avoid;
 }
 
-/* Permite ao navegador fragmentar um primeiro compasso maior que a área da folha. */
-.print-section-start .print-measure {
-  display: flex;
+.print-line-with-heading .print-measure {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: flex-start;
   inline-size: fit-content;
@@ -94,7 +98,7 @@
 }
 
 @media screen {
-  .print-view[data-open='false'] {
+  .print-view[data-open='false']:not(:has(.print-map[data-print-measuring])) {
     display: none;
   }
 
@@ -159,6 +163,15 @@
   }
 }
 
+.print-map[data-print-measuring] {
+  position: absolute;
+  visibility: hidden;
+  inline-size: calc(var(--print-width) - 2 * var(--print-margin));
+  block-size: calc(var(--print-height) - 2 * var(--print-margin));
+  min-block-size: 0;
+  padding: 0;
+}
+
 @media print {
   html:root {
     color-scheme: light;
@@ -179,5 +192,15 @@
   .print-map {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+
+  .print-map:not([data-print-measuring]) .print-measure[data-print-oversized] {
+    display: block;
+    inline-size: fit-content;
+    break-inside: auto;
+  }
+
+  .print-map:not([data-print-measuring]) .print-measure[data-print-oversized] .print-chord {
+    display: block;
   }
 }

@@ -116,3 +116,52 @@ test('preserva_literal_fracionario_no_reviver_do_navegador', async ({ page }) =>
   })
   expect(result).toEqual({ fraction: '9007199254740990.1', rounded: 9007199254740990 })
 })
+
+test('preserva_quebras_explicitas_no_mapa_edicao_textual_historico_e_recarregamento', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Intro]\nC |\n% | G |')
+  await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+
+  const intro = page.getByRole('region', { name: 'Intro' })
+  const m1 = intro.getByRole('listitem', { name: 'Compasso 1' })
+  const m2 = intro.getByRole('listitem', { name: 'Compasso 2' })
+  const m3 = intro.getByRole('listitem', { name: 'Compasso 3' })
+
+  async function boxes() {
+    const [b1, b2, b3] = await Promise.all([m1.boundingBox(), m2.boundingBox(), m3.boundingBox()])
+    expect(b1 && b2 && b3).toBeTruthy()
+    return [b1!, b2!, b3!] as const
+  }
+
+  let [b1, b2, b3] = await boxes()
+  expect(b2.y).toBeGreaterThan(b1.y)
+  expect(Math.abs(b3.y - b2.y)).toBeLessThanOrEqual(1)
+  expect(b3.x).toBeGreaterThan(b2.x)
+
+  await intro.getByRole('button', { name: /Editar texto.*Intro/ }).click()
+  const review = page.getByRole('region', { name: 'Editar texto' })
+  const reviewText = review.getByRole('textbox', { name: 'Notação do trecho' })
+  await expect(reviewText).toHaveValue('[Intro]\nC |\n% | G |')
+  await reviewText.fill('[Intro]\nC | % |\nG |')
+  await review.getByRole('button', { name: 'Aplicar texto' }).click()
+
+  ;[b1, b2, b3] = await boxes()
+  expect(Math.abs(b2.y - b1.y)).toBeLessThanOrEqual(1)
+  expect(b2.x).toBeGreaterThan(b1.x)
+  expect(b3.y).toBeGreaterThan(b1.y)
+
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click()
+  ;[b1, b2, b3] = await boxes()
+  expect(b2.y).toBeGreaterThan(b1.y)
+  expect(Math.abs(b3.y - b2.y)).toBeLessThanOrEqual(1)
+
+  await page.getByRole('button', { name: 'Refazer', exact: true }).click()
+  ;[b1, b2, b3] = await boxes()
+  expect(Math.abs(b2.y - b1.y)).toBeLessThanOrEqual(1)
+  expect(b3.y).toBeGreaterThan(b1.y)
+
+  await page.reload()
+  ;[b1, b2, b3] = await boxes()
+  expect(Math.abs(b2.y - b1.y)).toBeLessThanOrEqual(1)
+  expect(b3.y).toBeGreaterThan(b1.y)
+})
