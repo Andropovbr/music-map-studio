@@ -14,7 +14,10 @@ export function effectiveChord(chord: ChordEvent): EffectiveChord {
  * Resolve cada repetição `%` em ordem global para os eventos explícitos de origem,
  * preservando anotações e IDs necessários ao copiar linhas sem alterar `resolveRepeats`.
  */
-export function resolveRepeatSources(song: SongDocument): ReadonlyMap<string, readonly ChordEvent[]> {
+export function resolveRepeatSources(
+  song: SongDocument,
+  includeRepeat?: (eventId: string) => boolean,
+): ReadonlyMap<string, readonly ChordEvent[]> {
   const repeats = new Map<string, readonly ChordEvent[]>()
   let previous: readonly ChordEvent[] | undefined
 
@@ -22,7 +25,9 @@ export function resolveRepeatSources(song: SongDocument): ReadonlyMap<string, re
     for (const measure of section.measures) {
       const [first] = measure.events
       if (measure.events.length === 1 && first.kind === 'repeat') {
-        if (previous !== undefined) repeats.set(first.id, previous)
+        if (previous !== undefined && (includeRepeat === undefined || includeRepeat(first.id))) {
+          repeats.set(first.id, previous)
+        }
       } else if (measure.events.length > 0 && measure.events.every(event => event.kind === 'chord')) {
         previous = measure.events
       } else {
@@ -34,10 +39,13 @@ export function resolveRepeatSources(song: SongDocument): ReadonlyMap<string, re
   return repeats
 }
 
-export function resolveRepeats(song: SongDocument): ReadonlyMap<string, readonly EffectiveChord[]> {
+export function resolveRepeats(
+  song: SongDocument,
+  includeRepeat?: (eventId: string) => boolean,
+): ReadonlyMap<string, readonly EffectiveChord[]> {
   const repeats = new Map<string, readonly EffectiveChord[]>()
   const sequences = new WeakMap<readonly ChordEvent[], readonly EffectiveChord[]>()
-  for (const [id, source] of resolveRepeatSources(song)) {
+  for (const [id, source] of resolveRepeatSources(song, includeRepeat)) {
     let chords = sequences.get(source)
     if (chords === undefined) {
       chords = Object.freeze(source.map(({ symbol, duration }) => {
@@ -65,4 +73,24 @@ export function sameEffectiveChords(left: readonly EffectiveChord[], right: read
   return left.length === right.length && left.every((chord, index) =>
     chord.symbol === right[index].symbol && sameDuration(chord.duration, right[index].duration),
   )
+}
+
+export function memoizeRepeatComparison<T extends EffectiveChord>(
+  compare: (before: readonly T[], after: readonly T[]) => boolean,
+): (before: readonly T[], after: readonly T[]) => boolean {
+  const comparisons = new WeakMap<readonly T[], WeakMap<readonly T[], boolean>>()
+  return (before, after) => {
+    let results = comparisons.get(before)
+    if (results === undefined) {
+      results = new WeakMap()
+      comparisons.set(before, results)
+    }
+
+    const cached = results.get(after)
+    if (cached !== undefined) return cached
+
+    const equal = compare(before, after)
+    results.set(after, equal)
+    return equal
+  }
 }

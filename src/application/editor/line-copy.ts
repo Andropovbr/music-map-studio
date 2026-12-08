@@ -1,4 +1,6 @@
-import { effectiveChord, resolveRepeatSources, sameEffectiveChords } from '../../domain/music/repeats'
+import {
+  effectiveChord, memoizeRepeatComparison, resolveRepeatSources, sameEffectiveChords, type EffectiveChord,
+} from '../../domain/music/repeats'
 import { measureLines, type ChordEvent, type Measure, type MeasureEvent } from '../../domain/music/song'
 import { createAppearanceMap, type ChordAppearance } from '../../domain/presentation/presentation'
 import type { Project } from '../document/project'
@@ -95,6 +97,18 @@ export function prepareLineCopies(
   }
 
   const repeatSources = resolveRepeatSources(project.song)
+  const projections = new WeakMap<readonly ChordEvent[], readonly EffectiveChord[]>()
+  function projectSequence(source: readonly ChordEvent[]): readonly EffectiveChord[] {
+    const existing = projections.get(source)
+    if (existing !== undefined) return existing
+
+    const projected = source.map(effectiveChord)
+    projections.set(source, projected)
+    return projected
+  }
+  const compareSources = memoizeRepeatComparison<ChordEvent>((left, right) =>
+    sameEffectiveChords(projectSequence(left), projectSequence(right)),
+  )
   const { allocate, issues: idIssues } = idAllocator(project, newId)
   const chordStyles = createAppearanceMap<ChordAppearance>()
   const copiedMeasures: Measure[] = []
@@ -110,7 +124,7 @@ export function prepareLineCopies(
         if (
           originalSource !== undefined
           && previousChords !== undefined
-          && sameEffectiveChords(originalSource.map(effectiveChord), previousChords.map(effectiveChord))
+          && (originalSource === previousChords || compareSources(originalSource, previousChords))
         ) {
           events = [{ id: allocate('repeat'), kind: 'repeat' }]
         } else if (originalSource !== undefined) {

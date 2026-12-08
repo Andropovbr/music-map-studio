@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildCandidate } from '../../src/application/editor/edits'
 import {
   copyCountErrorMessage,
@@ -24,6 +24,36 @@ import { createAppearanceMap } from '../../src/domain/presentation/presentation'
 import { duplicateLineStatus } from '../../src/features/song-editor/line-copy-status'
 import { projectWithSong } from '../fixtures/project'
 import { makeSong } from '../fixtures/song'
+
+const repeatWork = vi.hoisted(() => ({ projections: 0, comparisons: 0, impactSequences: 0 }))
+
+vi.mock(import('../../src/domain/music/repeats'), async importOriginal => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    effectiveChord(chord: Parameters<typeof actual.effectiveChord>[0]) {
+      repeatWork.projections++
+      return actual.effectiveChord(chord)
+    },
+    sameEffectiveChords(...sequences: Parameters<typeof actual.sameEffectiveChords>) {
+      repeatWork.comparisons++
+      return actual.sameEffectiveChords(...sequences)
+    },
+    resolveRepeats(...args: Parameters<typeof actual.resolveRepeats>) {
+      const resolved = actual.resolveRepeats(...args)
+      repeatWork.impactSequences += new Set(resolved.values()).size
+      return resolved
+    },
+  }
+})
+
+function measureRepeatWork(prepare: () => Preparation) {
+  repeatWork.projections = 0
+  repeatWork.comparisons = 0
+  repeatWork.impactSequences = 0
+  const change = prepared(prepare())
+  return { change, ...repeatWork }
+}
 
 function value<T>(result: Result<T>): T {
   if (!result.ok) throw new Error(JSON.stringify(result.issues))
@@ -210,6 +240,77 @@ describe('cópia de linha', () => {
     expect(copySecond.id).not.toBe(line2Second.id)
     expect(copyFirst.events[0].id).not.toBe(line2Start.events[0].id)
     expect(copySecond.events[0].id).not.toBe(line2Second.events[0].id)
+  })
+
+  it.each([256, 2048])('evita reprojetar a origem compartilhada ao copiar uma linha com %i repetições', repeatCount => {
+    const song = songFromNotation(`[Intro]\n${'C@1/32 '.repeat(128)}|\n${'% | '.repeat(repeatCount)}`)
+    const [intro] = song.sections
+    const session = createSession(projectWithSong(song))
+
+    const { change, projections, comparisons, impactSequences } = measureRepeatWork(() =>
+      prepareLineCopies(session, intro.id, intro.measures[1].id, 20, idGenerator()),
+    )
+
+    const added = change.candidate.song.sections[0].measures.slice(intro.measures.length)
+    expect(added).toHaveLength(20 * repeatCount)
+    expect(added.every(measure => measure.events[0].kind === 'repeat')).toBe(true)
+    expect(added.filter(measure => measure.lineBreakBefore)).toHaveLength(20)
+    expect(change.repeatImpacts).toEqual([])
+    expect.soft(projections, 'projeções na preparação das cópias').toBe(0)
+    expect.soft(comparisons, 'comparações na cópia e na avaliação de impactos').toBe(1)
+    expect(impactSequences, 'uma sequência efetiva por versão avaliada').toBe(2)
+  })
+
+  it.each([
+    { finalDuration: '1/2', firstCopiedKind: 'repeat' },
+    { finalDuration: '1/4', firstCopiedKind: 'chord' },
+  ])('compara uma vez as origens entre seções quando a cópia começa com $firstCopiedKind', ({ finalDuration, firstCopiedKind }) => {
+    const repeatCount = 64
+    const song = songFromNotation(`[Intro]\nC@1/2 E |\n[Verso]\n${'% | '.repeat(repeatCount)}C@${finalDuration} E |\n% |`)
+    const [intro, verso] = song.sections
+    const [sourceMeasure] = intro.measures
+    const [sourceChord, secondChord] = sourceMeasure.events
+    if (sourceChord.kind !== 'chord') throw new Error('Esperava um acorde explícito na origem.')
+    const origin = { ...sourceChord, annotation: 'Tema' }
+    const appearance = { color: '#116633', bold: true }
+    const session = createSession({
+      ...projectWithSong({
+        ...song,
+        sections: [{ ...intro, measures: [{ ...sourceMeasure, events: [origin, secondChord] }] }, verso],
+      }),
+      presentation: { chords: createAppearanceMap({ [origin.id]: appearance }), sections: createAppearanceMap() },
+    })
+
+    for (const copies of [1, 20]) {
+      const { change, projections, comparisons, impactSequences } = measureRepeatWork(() =>
+        prepareLineCopies(session, verso.id, verso.measures[0].id, copies, idGenerator()),
+      )
+      const applied = value(applyPrepared(session, change, false))
+      const updated = applied.current.song.sections[1].measures
+      const lineLength = repeatCount + 1
+
+      expect(updated).toHaveLength(verso.measures.length + lineLength * copies)
+      expect(updated.at(-1)).toEqual(verso.measures.at(-1))
+      expect(change.repeatImpacts).toEqual([])
+      for (let start = lineLength; start < updated.length - 1; start += lineLength) {
+        const first = updated[start]
+        expect(first.lineBreakBefore).toBe(true)
+        expect(first.events[0].kind).toBe(firstCopiedKind)
+        expect(updated[start + 1].events[0].kind).toBe('repeat')
+        if (firstCopiedKind === 'chord') {
+          expect(first.events).toMatchObject([
+            { kind: 'chord', symbol: 'C', duration: { numerator: 1, denominator: 2 }, annotation: 'Tema' },
+            { kind: 'chord', symbol: 'E' },
+          ])
+          expect(first.events[0].id).not.toBe(origin.id)
+          expect(applied.current.presentation.chords[first.events[0].id]).toEqual(appearance)
+        }
+      }
+
+      expect.soft(projections, `${copies} cópias, dois acordes por origem`).toBe(4)
+      expect.soft(comparisons, `${copies} cópias, um par na cópia e dois pares de impacto`).toBe(3)
+      expect.soft(impactSequences, `${copies} cópias, duas sequências efetivas por versão avaliada`).toBe(4)
+    }
   })
 
   it('materializa cadeia entre seções preservando anotações, durações e aparências explícitas', () => {
