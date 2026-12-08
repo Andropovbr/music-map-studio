@@ -574,7 +574,7 @@ button:disabled {
   background: #e6ebdd;
 }
 
-.map-section-actions details, .map-line-actions {
+.map-section-actions details {
   position: relative;
 }
 
@@ -587,7 +587,6 @@ button:disabled {
   z-index: 1;
   inset-inline-end: 0;
   display: grid;
-  min-inline-size: max-content;
   gap: .3rem;
   padding: .4rem;
   border: 1px solid #c7cdc0;
@@ -596,8 +595,13 @@ button:disabled {
   box-shadow: 0 .2rem .5rem #24342b24;
 }
 
+.map-section-menu {
+  min-inline-size: max-content;
+}
+
 .map-line-menu {
-  max-inline-size: min(16rem, calc(100vw - 4rem));
+  inline-size: max-content;
+  max-inline-size: 100%;
 }
 
 .map-line-note {
@@ -614,6 +618,7 @@ button:disabled {
 }
 
 .map-line {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;

@@ -556,6 +556,35 @@ test('atualiza_status_acessivel_a_cada_duplicacao_consecutiva', async ({ page })
   await expect(status).toHaveText('Alteração refeita.')
 })
 
+test('mantem_menu_de_linha_com_rascunho_pendente_dentro_da_viewport_a_320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await addMap(page, '[Intro]\nC |')
+  await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Final]\nG |')
+
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const actions = intro.getByText('Ações da linha')
+  const menu = intro.locator('.map-line-menu')
+  const guidance = 'Aplique ou descarte o rascunho antes de copiar esta linha.'
+  await expect(actions).toHaveAccessibleDescription(guidance)
+  await actions.focus()
+  await page.keyboard.press('Enter')
+  await expect(menu.getByText(guidance, { exact: true })).toBeVisible()
+  await expect(actions).toBeFocused()
+  await expect(menu.getByRole('button', { name: 'Duplicar linha' })).toBeDisabled()
+  await expect(menu.getByRole('button', { name: 'Adicionar N cópias' })).toBeDisabled()
+
+  const { left, right, viewportWidth, lineCount } = await menu.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(element.querySelector('.map-line-note')!)
+    return { left, right, viewportWidth: document.documentElement.clientWidth, lineCount: range.getClientRects().length }
+  })
+  expect(left, 'A borda esquerda do menu deve ficar dentro da viewport').toBeGreaterThanOrEqual(0)
+  expect(right, 'A borda direita do menu deve ficar dentro da viewport').toBeLessThanOrEqual(viewportWidth)
+  expect(lineCount).toBeGreaterThan(1)
+})
+
 test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_descartar', async ({ page }) => {
   await addMap(page, '[Intro]\nA | D |')
   await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Ponte]\nG |')
