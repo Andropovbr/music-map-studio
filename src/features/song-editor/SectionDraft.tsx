@@ -20,6 +20,9 @@ export type SectionDraftProps = {
 
 export type MeasureTransfer = { measureId: string; toSectionId: string }
 
+const keepMeasureHere = '-1'
+const unavailableDestination = '-2'
+
 function sameDuration(left: Duration | undefined, right: Duration | undefined): boolean {
   return left?.numerator === right?.numerator && left?.denominator === right?.denominator
 }
@@ -85,6 +88,15 @@ export function SectionDraft({
     setDraft(previous => ({ ...previous, measures }))
   }
 
+  function changeDestination(measureId: string, sectionId?: string) {
+    setDestinations(previous => {
+      const next = new Map(previous)
+      if (sectionId === undefined) next.delete(measureId)
+      else next.set(measureId, sectionId)
+      return next
+    })
+  }
+
   function moveMeasure(trigger: HTMLButtonElement, fromIndex: number, toIndex: number) {
     const summary = trigger.closest('details')?.querySelector('summary')
     changeMeasures(moveMeasurePreservingLines(draft.measures, fromIndex, toIndex))
@@ -120,7 +132,10 @@ export function SectionDraft({
           const isRepeat = events[0]?.kind === 'repeat'
           const measureIssues = issues.filter(issue => issue.measureId === measure.id)
           const measureErrorId = `${errorId}-${measureIndex}`
-          const destinationIndex = availableSections.findIndex(item => item.id === destinations.get(measure.id))
+          const destinationId = destinations.get(measure.id)
+          const destinationIndex = availableSections.findIndex(item => item.id === destinationId)
+          const destinationMissing = destinationId !== undefined && destinationIndex === -1
+          const destinationErrorId = `${measureErrorId}-destination`
           return (
             <fieldset className="draft-measure" key={measure.id} aria-describedby={measureIssues.length === 0 ? undefined : measureErrorId}>
               <legend>Compasso {measureIndex + 1}</legend>
@@ -149,6 +164,13 @@ export function SectionDraft({
               {measureIssues.length > 0 && <ul className="draft-error" id={measureErrorId}>
                 {measureIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}
               </ul>}
+              {destinationMissing && <div>
+                <p className="draft-error" id={destinationErrorId} role="alert">A seção de destino foi removida do mapa.</p>
+                <button className="quiet-button" type="button" aria-describedby={destinationErrorId} onClick={event => {
+                  event.currentTarget.closest('fieldset')?.querySelector('summary')?.focus()
+                  changeDestination(measure.id)
+                }}>Descartar transferência</button>
+              </div>}
               <div className="draft-measure-footer">
                 <div className="form-actions compact-actions">
                   {isRepeat
@@ -192,16 +214,20 @@ export function SectionDraft({
                     </div>
                     {availableSections.length > 0 && <label className="measure-destination">
                       Mover para o fim da seção
-                      <select value={destinationIndex} onChange={event => {
-                        const destination = availableSections[Number(event.currentTarget.value)]
-                        setDestinations(previous => {
-                          const next = new Map(previous)
-                          if (destination === undefined) next.delete(measure.id)
-                          else next.set(measure.id, destination.id)
-                          return next
-                        })
-                      }}>
-                        <option value={-1}>Manter nesta seção</option>
+                      <select value={destinationMissing ? unavailableDestination : destinationIndex}
+                        aria-invalid={destinationMissing || undefined}
+                        aria-describedby={destinationMissing ? destinationErrorId : undefined}
+                        onChange={event => {
+                          const value = event.currentTarget.value
+                          if (value === keepMeasureHere) {
+                            changeDestination(measure.id)
+                          } else {
+                            const destination = availableSections[Number(value)]
+                            if (destination !== undefined) changeDestination(measure.id, destination.id)
+                          }
+                        }}>
+                        <option value={keepMeasureHere}>Manter nesta seção</option>
+                        {destinationMissing && <option value={unavailableDestination} disabled>Destino indisponível</option>}
                         {availableSections.map((item, index) => {
                           const name = item.name.trim() || 'Seção sem nome'
                           const occurrence = destinationSections.filter(section => section.name.trim() === item.name.trim()).length
