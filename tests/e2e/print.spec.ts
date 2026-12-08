@@ -1,7 +1,7 @@
-import { inflateSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 import type { Project } from '../../src/application/document/project'
 import type { Measure } from '../../src/domain/music/song'
+import { extractPdfPagesText, extractPdfTextRuns } from './pdf-text'
 
 const project: Project = {
   schemaVersion: 1,
@@ -100,9 +100,10 @@ test('aplica_ajustes_A4_e_oculta_controles', async ({ page }) => {
   await expect(second.getByRole('img', { name: 'Repetição do compasso anterior' })).toBeVisible()
   await expect(first).toHaveCSS('break-inside', 'avoid')
   await expect(first).toHaveCSS('border-left-color', 'rgb(133, 133, 133)')
-  const lead = first.locator('..')
+  const lead = section.locator('.print-section-start')
   await expect(lead.getByRole('heading', { name: 'Introdução' })).toBeVisible()
   await expect(lead).toHaveCSS('break-inside', 'avoid')
+  await expect(lead).toHaveCSS('break-after', 'avoid')
   await expect(chord).toHaveCSS('color', 'rgb(0, 0, 0)')
   await expect(paper).toHaveCSS('padding-left', '0px')
 
@@ -237,6 +238,9 @@ test('gera_pdf_multipagina_com_compassos_inteiros', async ({ page, browserName }
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThan(1)
     const pages = extractPdfPagesText(pdf)
     expect(pages.length).toBeGreaterThan(1)
+    const headingPage = pages.findIndex(text => text.includes('SECAODETRANSICAO'))
+    expect(headingPage).toBeGreaterThanOrEqual(0)
+    expect(pages[headingPage]).toContain('Bm00')
     const measuresByPage = pages.map(text => text.match(/(?:Bm|Em)\d{2}/g) ?? [])
     const expectedChords = Array.from({ length: 64 }, (_, index) => {
       const number = String(index).padStart(2, '0')
@@ -268,87 +272,13 @@ test('pagina_anotacao_maior_que_a_folha_sem_isolar_o_titulo', async ({ page, bro
     path: testInfo.outputPath('mapa-a4-anotacao-longa.pdf'), preferCSSPageSize: true, printBackground: true,
   })
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(4)
+  const pages = extractPdfPagesText(pdf)
+  expect(pages[0]).toContain('INTRODUCAOLONGA')
+  expect(pages[0]).toContain('LINHA000')
+  const text = pages.join('')
+  expect(text.match(/LINHA\d{3}/g)).toEqual(lines)
+  expect(text.indexOf('PROXIMOCOMPASSO')).toBeGreaterThan(text.indexOf('LINHA179'))
 })
-
-function readPdfObjects(pdf: Buffer) {
-  const raw = pdf.toString('latin1')
-  const objects = new Map<string, string>()
-  for (const match of raw.matchAll(/(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g)) {
-    objects.set(match[1]!, match[2]!)
-  }
-  return objects
-}
-
-function readStream(body: string): string {
-  const match = body.match(/stream\r?\n([\s\S]*?)\r?\nendstream/)
-  if (!match) return ''
-  const bytes = Buffer.from(match[1]!, 'latin1')
-  try {
-    return inflateSync(bytes).toString('latin1')
-  } catch {
-    return match[1]!
-  }
-}
-
-function parseToUnicodeMap(cmap: string): Map<number, string> {
-  const map = new Map<number, string>()
-  for (const block of cmap.matchAll(/beginbfchar\s*([\s\S]*?)\s*endbfchar/g)) {
-    for (const entry of block[1]!.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
-      const code = Number.parseInt(entry[1]!, 16)
-      const chars = entry[2]!.match(/.{4}/g)?.map(hex => String.fromCharCode(Number.parseInt(hex, 16))).join('') ?? ''
-      map.set(code, chars)
-    }
-  }
-  for (const block of cmap.matchAll(/beginbfrange\s*([\s\S]*?)\s*endbfrange/g)) {
-    for (const entry of block[1]!.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
-      const start = Number.parseInt(entry[1]!, 16)
-      const end = Number.parseInt(entry[2]!, 16)
-      let target = Number.parseInt(entry[3]!, 16)
-      for (let code = start; code <= end; code++, target++) {
-        map.set(code, String.fromCharCode(target))
-      }
-    }
-  }
-  return map
-}
-
-function extractPdfPagesText(pdf: Buffer): string[] {
-  const objects = readPdfObjects(pdf)
-  const cmaps = new Map<string, Map<number, string>>()
-  for (const [id, body] of objects) {
-    const ref = body.match(/\/ToUnicode\s+(\d+)\s+0\s+R/)
-    if (ref) cmaps.set(id, parseToUnicodeMap(readStream(objects.get(ref[1]!) ?? '')))
-  }
-
-  const pages: string[] = []
-  for (const body of objects.values()) {
-    if (!/\/Type\s*\/Page\b/.test(body)) continue
-    const fontSection = body.match(/\/Font\s*<<([\s\S]*?)>>/)?.[1] ?? ''
-    const pageFonts = new Map<string, Map<number, string>>()
-    for (const fontRef of fontSection.matchAll(/\/(\S+)\s+(\d+)\s+0\s+R/g)) {
-      const map = cmaps.get(fontRef[2]!)
-      if (map) pageFonts.set(fontRef[1]!, map)
-    }
-    const contentRef = body.match(/\/Contents\s+(\d+)\s+0\s+R/)?.[1]
-    const content = contentRef ? readStream(objects.get(contentRef) ?? '') : ''
-    let activeMap = new Map<number, string>()
-    let text = ''
-    for (const token of content.matchAll(/\/(\S+)\s+[\d.]+\s+Tf|\[([\s\S]*?)\]\s*TJ|<([0-9A-Fa-f]+)>\s*Tj/g)) {
-      if (token[1]) {
-        activeMap = pageFonts.get(token[1]) ?? activeMap
-      } else {
-        const hexSource = token[2] ?? `<${token[3]}>`
-        for (const hex of hexSource.matchAll(/<([0-9A-Fa-f]+)>/g)) {
-          for (const glyph of hex[1]!.match(/.{4}/g) ?? []) {
-            text += activeMap.get(Number.parseInt(glyph, 16)) ?? ''
-          }
-        }
-      }
-    }
-    pages.push(text)
-  }
-  return pages
-}
 
 test('preserva_quebras_explicitas_na_previa_e_no_pdf_a4_multipagina', async ({ page, browserName }, testInfo) => {
   const measures: Measure[] = [
@@ -437,5 +367,16 @@ test('preserva_quebras_explicitas_na_previa_e_no_pdf_a4_multipagina', async ({ p
     expect(combinedText).not.toContain('Imprimir')
     expect(combinedText).not.toContain('Voltar ao editor')
     expect(combinedText).not.toContain('Exportar JSON')
+
+    const [firstPage] = extractPdfTextRuns(pdf)
+    const [heading, first, second, explicitBreak, afterBreak] = ['Intro', 'C', 'Dm', '%', 'G'].map(
+      label => firstPage.find(run => run.text === label),
+    )
+    expect(first!.y!).toBeGreaterThan(heading!.y!)
+    expect(Math.abs(second!.y! - first!.y!), 'C e Dm devem compartilhar a primeira fileira no PDF').toBeLessThanOrEqual(1)
+    expect(second!.x!).toBeGreaterThan(first!.x!)
+    expect(explicitBreak!.y!).toBeGreaterThan(first!.y!)
+    expect(Math.abs(afterBreak!.y! - explicitBreak!.y!)).toBeLessThanOrEqual(1)
+    expect(afterBreak!.x!).toBeGreaterThan(explicitBreak!.x!)
   }
 })
