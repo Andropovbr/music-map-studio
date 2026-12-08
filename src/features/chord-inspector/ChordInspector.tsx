@@ -30,6 +30,7 @@ export function ChordInspector({
 }: ChordInspectorProps): ReactElement {
   const headingId = useId()
   const colorId = useId()
+  const hexInputRef = useRef<HTMLInputElement>(null)
   const colorPickerRef = useRef<HTMLInputElement>(null)
   const confirmedFields = fieldsFor(chord, appearance)
   const confirmedKey = JSON.stringify([chord.id, confirmedFields])
@@ -42,7 +43,8 @@ export function ChordInspector({
   }
   const { fields } = form
   const trimmedColor = fields.color.trim()
-  const pickerColor = /^#[0-9a-f]{6}$/i.test(trimmedColor) ? trimmedColor.toLowerCase() : '#000000'
+  const usesFallbackColor = !/^#[0-9a-f]{6}$/i.test(trimmedColor)
+  const pickerColor = usesFallbackColor ? '#000000' : trimmedColor.toLowerCase()
   const dirty = fields.symbol !== confirmedFields.symbol
     || fields.duration !== confirmedFields.duration
     || fields.annotation !== confirmedFields.annotation
@@ -59,8 +61,8 @@ export function ChordInspector({
   }
 
   // WebKit skips <input type="color"> during sequential Tab navigation even with tabIndex={0},
-  // so route Tab from the hex input and Shift+Tab from the next checkbox explicitly to the picker.
-  function focusColorPickerOnTab(event: KeyboardEvent<HTMLInputElement>, expectedShiftKey: boolean) {
+  // so route Tab from the hex input and Shift+Tab from the following control to the picker.
+  function focusColorPickerOnTab(event: KeyboardEvent<HTMLElement>, expectedShiftKey: boolean) {
     if (
       event.defaultPrevented
       || event.key !== 'Tab'
@@ -137,6 +139,7 @@ export function ChordInspector({
           <div className="color-controls">
             <input
               id={colorId}
+              ref={hexInputRef}
               placeholder="#RRGGBB"
               value={fields.color}
               spellCheck={false}
@@ -151,6 +154,14 @@ export function ChordInspector({
               onChange={event => setFields({ ...fields, color: event.target.value })}
             />
           </div>
+          {usesFallbackColor && <div className="form-actions">
+            <button type="button" className="quiet-button"
+              onKeyDown={event => focusColorPickerOnTab(event, true)}
+              onClick={() => {
+                setFields({ ...fields, color: pickerColor })
+                hexInputRef.current?.focus()
+              }}>Usar o preto exibido</button>
+          </div>}
         </div>
         <div className="form-actions check-actions">
           <label>
@@ -158,7 +169,7 @@ export function ChordInspector({
               type="checkbox"
               checked={fields.bold}
               onChange={event => setFields({ ...fields, bold: event.target.checked })}
-              onKeyDown={event => focusColorPickerOnTab(event, true)}
+              onKeyDown={usesFallbackColor ? undefined : event => focusColorPickerOnTab(event, true)}
             />{' '}
             Negrito
           </label>

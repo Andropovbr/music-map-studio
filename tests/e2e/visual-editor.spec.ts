@@ -1,9 +1,18 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 async function addMap(page: Page, notation: string) {
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill(notation)
   await page.getByRole('button', { name: 'Adicionar ao mapa' }).click()
+}
+
+async function activateColorPickerWithoutNativeDialog(picker: Locator) {
+  // Exercise the editor's response to activation without invoking the platform dialog.
+  await picker.evaluate((input: HTMLInputElement) => {
+    input.addEventListener('click', event => event.preventDefault(), { once: true })
+    input.focus()
+    input.click()
+  })
 }
 
 test('personaliza_uma_ocorrencia_e_preserva_ao_mover', async ({ page }) => {
@@ -413,6 +422,87 @@ test('sincroniza_seletor_nativo_e_campo_hexadecimal_no_inspetor', async ({ page 
   await expect(chord).toHaveCSS('color', 'rgb(34, 102, 204)')
   await expect(hex).toHaveValue('#2266cc')
   await expect(picker).toHaveValue('#2266cc')
+})
+
+for (const { scenario, color } of [
+  { scenario: 'vazio', color: '' },
+  { scenario: 'invalido', color: 'azul' },
+]) {
+  test(`confirma_preto_exibido_sem_mudanca_no_seletor_com_campo_${scenario}`, async ({ page }) => {
+    await addMap(page, '[Intro]\nF |')
+    await page.getByRole('region', { name: 'Mapa de acordes' }).getByRole('button', { name: 'F', exact: true }).click()
+    const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+    const hex = inspector.getByRole('textbox', { name: 'Cor', exact: true })
+    const picker = inspector.getByLabel('Seletor de cor')
+    const useBlack = inspector.getByRole('button', { name: 'Usar o preto exibido' })
+    const bold = inspector.getByRole('checkbox', { name: 'Negrito' })
+
+    await hex.fill(color)
+    await expect(picker).toHaveValue('#000000')
+    await activateColorPickerWithoutNativeDialog(picker)
+    await page.keyboard.press('Escape')
+    await expect(hex).toHaveValue(color)
+    await expect(picker).toHaveValue('#000000')
+
+    await picker.evaluate(input => {
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await expect(hex).toHaveValue(color)
+    await expect(useBlack).toBeVisible()
+
+    await hex.press('Tab')
+    await expect(picker).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(useBlack).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(bold).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(useBlack).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(picker).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+
+    await expect(hex).toHaveValue('#000000')
+    await expect(hex).toBeFocused()
+    await expect(useBlack).toHaveCount(0)
+    await bold.press('Shift+Tab')
+    await expect(picker).toBeFocused()
+  })
+}
+
+test('troca_de_acorde_isola_evento_tardio_do_seletor_de_cor', async ({ page }) => {
+  await addMap(page, '[Intro]\nF | G |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const first = map.getByRole('button', { name: 'F', exact: true })
+  const second = map.getByRole('button', { name: 'G', exact: true })
+  await first.click()
+  const inspector = page.getByRole('region', { name: 'Propriedades do acorde' })
+  const hex = inspector.getByRole('textbox', { name: 'Cor', exact: true })
+  const picker = inspector.getByLabel('Seletor de cor')
+  const previousPicker = await picker.elementHandle()
+
+  await hex.fill('#12AB34')
+  await expect(picker).toHaveValue('#12ab34')
+  await activateColorPickerWithoutNativeDialog(picker)
+  await second.evaluate((button: HTMLButtonElement) => button.click())
+  await page.keyboard.press('Escape')
+  await expect(inspector.getByRole('textbox', { name: 'Símbolo' })).toHaveValue('G')
+  await previousPicker.evaluate((element: HTMLInputElement) => {
+    if (element.isConnected) throw new Error('Esperava que o seletor do acorde anterior fosse desmontado.')
+    element.value = '#c001c0'
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await expect(hex).toHaveValue('')
+  await expect(picker).toHaveValue('#000000')
+  await picker.fill('#44aa22')
+  await expect(hex).toHaveValue('#44aa22')
+  await expect(inspector.getByRole('button', { name: 'Usar o preto exibido' })).toHaveCount(0)
+  await inspector.getByRole('button', { name: 'Aplicar propriedades' }).click()
+  await expect(second).toHaveCSS('color', 'rgb(68, 170, 34)')
+  expect(await first.evaluate((button: HTMLElement) => button.style.color)).toBe('')
 })
 
 test('preserva_linhas_ao_remover_reordenar_e_transferir_no_editor_visual', async ({ page }) => {
