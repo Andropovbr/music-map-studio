@@ -18,6 +18,7 @@ import { PrintPreview } from './features/print-preview/PrintPreview'
 import { QuickEntry } from './features/song-editor/QuickEntry'
 import { SectionDraft, type MeasureTransfer } from './features/song-editor/SectionDraft'
 import { SongMap } from './features/song-editor/SongMap'
+import { duplicateLineStatus } from './features/song-editor/line-copy-status'
 import { createLocalAutosave } from './infrastructure/persistence/local-autosave'
 import { decodeProject, encodeProject } from './infrastructure/persistence/project-json'
 
@@ -442,7 +443,7 @@ export function App(): ReactElement {
     firstMeasureId: string,
     copies: number,
     trigger: HTMLElement,
-    successStatus: string,
+    successStatus: (project: Project) => string,
   ) {
     if (hasPendingCopyBlocker) {
       setIssues([{
@@ -477,13 +478,13 @@ export function App(): ReactElement {
           })
         }
       }
-      setStatus(successStatus)
+      setStatus(successStatus(next.current))
       if (trigger.isConnected) trigger.focus()
     }, trigger)
   }
 
   function duplicateLine(sectionId: string, firstMeasureId: string, trigger: HTMLElement) {
-    applyLineCopies(sectionId, firstMeasureId, 1, trigger, 'Linha duplicada.')
+    applyLineCopies(sectionId, firstMeasureId, 1, trigger, project => duplicateLineStatus(project.song, sectionId))
   }
 
   function openLineCopyDialog(sectionId: string, firstMeasureId: string, trigger: HTMLElement) {
@@ -557,7 +558,7 @@ export function App(): ReactElement {
       firstMeasureId,
       copies,
       trigger,
-      copies === 1 ? '1 cópia da linha adicionada.' : `${copies} cópias da linha adicionadas.`,
+      () => copies === 1 ? '1 cópia da linha adicionada.' : `${copies} cópias da linha adicionadas.`,
     )
   }
 

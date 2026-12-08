@@ -21,6 +21,7 @@ import { resolveRepeats } from '../../src/domain/music/repeats'
 import type { Measure, SongDocument } from '../../src/domain/music/song'
 import { formatNotation, parseNotation } from '../../src/domain/notation/notation'
 import { createAppearanceMap } from '../../src/domain/presentation/presentation'
+import { duplicateLineStatus } from '../../src/features/song-editor/line-copy-status'
 import { projectWithSong } from '../fixtures/project'
 import { makeSong } from '../fixtures/song'
 
@@ -75,6 +76,32 @@ function songFromNotation(text: string): SongDocument {
 }
 
 describe('cópia de linha', () => {
+  it('produz um novo anúncio após cada duplicação da mesma linha', () => {
+    const song = songFromNotation('[Intro]\nC |')
+    const [section] = song.sections
+    const [measure] = section.measures
+    const initial = createSession(projectWithSong(song))
+    const newId = idGenerator()
+
+    const firstChange = prepared(prepareLineCopies(initial, section.id, measure.id, 1, newId))
+    const first = value(applyPrepared(initial, firstChange, false))
+    const secondChange = prepared(prepareLineCopies(first, section.id, measure.id, 1, newId))
+    const second = value(applyPrepared(first, secondChange, false))
+
+    const firstStatus = duplicateLineStatus(first.current.song, section.id)
+    const secondStatus = duplicateLineStatus(second.current.song, section.id)
+    expect(firstStatus).not.toBe(secondStatus)
+    expect(firstStatus).toBe('Linha duplicada. A seção 1 (Intro) agora tem 2 compassos.')
+    expect(secondStatus).toBe('Linha duplicada. A seção 1 (Intro) agora tem 3 compassos.')
+  })
+
+  it('distingue seções com o mesmo nome e a mesma quantidade de compassos', () => {
+    const song = songFromNotation('[Refrão]\nC | C |\n[Refrão]\nG | G |')
+    const [first, second] = song.sections
+
+    expect(duplicateLineStatus(song, first.id)).not.toBe(duplicateLineStatus(song, second.id))
+  })
+
   it('materializa % divergente e preserva % posterior com seu ID e resultado', () => {
     const song = songFromNotation('[Intro]\nC |\n% | G |\n% |')
     const [intro] = song.sections

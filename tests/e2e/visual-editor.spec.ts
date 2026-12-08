@@ -530,6 +530,32 @@ test('duplica_linha_por_teclado_em_largura_estreita_e_oculta_controles_na_previa
   await expect(paper.getByRole('button')).toHaveCount(0)
 })
 
+test('atualiza_status_acessivel_a_cada_duplicacao_consecutiva', async ({ page }) => {
+  await addMap(page, '[Intro]\nC |')
+  const map = page.getByRole('region', { name: 'Mapa de acordes' })
+  const intro = map.getByRole('region', { name: 'Intro' })
+  const actions = intro.getByText('Ações da linha').first()
+  const status = page.getByRole('status').and(page.locator('.entry-status'))
+  await expect(status).toHaveText('Trecho adicionado ao mapa.')
+
+  await actions.click()
+  await intro.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(2)
+  await expect(status).toContainText('Linha duplicada.')
+  const first = await status.textContent()
+
+  await actions.click()
+  await intro.getByRole('button', { name: 'Duplicar linha' }).click()
+  await expect(intro.getByRole('listitem')).toHaveCount(3)
+  await expect(status).not.toHaveText(first!)
+  await expect(status).toHaveText('Linha duplicada. A seção 1 (Intro) agora tem 3 compassos.')
+
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click()
+  await expect(status).toHaveText('Alteração desfeita.')
+  await page.getByRole('button', { name: 'Refazer', exact: true }).click()
+  await expect(status).toHaveText('Alteração refeita.')
+})
+
 test('bloqueia_copia_de_linha_com_rascunho_pendente_e_reativa_apos_aplicar_ou_descartar', async ({ page }) => {
   await addMap(page, '[Intro]\nA | D |')
   await page.getByRole('textbox', { name: 'Notação dos acordes' }).fill('[Ponte]\nG |')
