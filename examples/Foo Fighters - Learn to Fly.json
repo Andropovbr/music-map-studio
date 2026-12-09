@@ -1,0 +1,1399 @@
+{
+  "schemaVersion": 1,
+  "song": {
+    "id": "5354c98f-34ec-4f1a-aa8a-c2b841b436ea",
+    "title": "Learn to Fly",
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "sections": [
+      {
+        "id": "381f1d53-f4b1-4465-af91-ce2226e0cc91",
+        "name": "Intro",
+        "measures": [
+          {
+            "id": "9fc56d37-d447-473a-bae2-ea3a43172e04",
+            "events": [
+              {
+                "id": "4b2cacd3-6903-4102-b052-c06c55c71401",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "f32c522d-7cad-4836-ad35-3482c20f61b8",
+            "events": [
+              {
+                "id": "f3b8ee63-4b37-43f3-a58e-cd83034494d1",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "06ecb8d1-f63b-445c-92a9-42358efb2c47",
+            "events": [
+              {
+                "id": "5b735173-e583-49c3-9265-8cc98e3dbe5d",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "3f3e24c9-bbd1-44a0-acae-895d862aeeeb",
+            "events": [
+              {
+                "id": "ea479e64-06c2-4c89-b7cd-64d826a71432",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "4cbd5554-b4e8-4752-b1c6-4999fb8d7420",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "4d46915e-15fd-4ffb-b25b-cb5680ff80a4",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "c60d7e86-78c8-436c-9717-80f625ecdc98",
+            "events": [
+              {
+                "id": "d8ef532e-a1eb-445b-880b-555c503e2bca",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "b2584a0e-b244-41c4-be1f-9322835cbfcb",
+            "events": [
+              {
+                "id": "51dca2d5-6bb5-4561-9f2f-4ac8f089a79c",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "8b6d5b11-e44e-40ec-b4aa-a67bd569bd3a",
+            "events": [
+              {
+                "id": "9599fede-a2ea-42c4-87eb-06fbfe8b9dfd",
+                "kind": "repeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "df275a46-0032-424b-a987-4dffdc37e7ff",
+        "name": "Verso",
+        "measures": [
+          {
+            "id": "11c92867-6956-4ccb-8ec3-33430d9eef49",
+            "events": [
+              {
+                "id": "1bc1f95b-4fe1-441a-8fd7-d609c7dee756",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "cb2a9318-ef92-4170-a75e-e30293343cbf",
+            "events": [
+              {
+                "id": "aa035b99-471e-411f-b72d-94d204f47197",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "0b0a9540-e91a-43d9-94ba-66bb07588b99",
+            "events": [
+              {
+                "id": "4f2b442c-8f22-4187-a1f7-bfe73a6bbcf7",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "142fc841-8bd3-4621-9d1c-34a284f4fff9",
+            "events": [
+              {
+                "id": "93e9563b-a37a-4998-9f6b-d78ab34a2deb",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "3f8b1e62-8d43-4226-aa0d-3fe28aded7ec",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "95f12245-f3d1-45e7-89da-c63cecc51c9a",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "37dff2ff-ddc2-400d-b14f-1dc7b881f1e8",
+            "events": [
+              {
+                "id": "22e35503-ba7a-443f-92d7-e83cf2bbf1ee",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "807c6641-f04c-41de-bedf-03f01d62d068",
+            "events": [
+              {
+                "id": "5f76445e-dca1-49e9-954c-ac2ad0e2467e",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "a8d60c01-fcbf-4461-81ff-662c7cd8453e",
+            "events": [
+              {
+                "id": "bebdf86f-40d2-49df-83a7-4345fc98b706",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "a1e81e4f-184f-43f6-81f6-8f6ff7168e20",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "9fe8ddc3-4a6e-4301-a054-9e723c6f4417",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "37513fa1-5e2e-4523-bfc8-83c21f06435f",
+            "events": [
+              {
+                "id": "b92fb9ec-bb23-4592-97c1-209fe69b0e6a",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "3ab0f8a0-cebc-411a-902e-b4e861b34cc4",
+            "events": [
+              {
+                "id": "5ae87271-1300-4133-baa7-7422f51f14ca",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "e3da0eec-8eb7-4e61-a107-f7daea7b188e",
+            "events": [
+              {
+                "id": "ad18099a-23ca-4558-b148-bb4227f2d6d0",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "a61efdf3-b03f-4b39-bf27-fe2ddb179c02",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "f6a63683-3ac1-4666-90d4-895e6d0f5d66",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "07487fc9-addf-4e1d-b5f3-8c1163020001",
+            "events": [
+              {
+                "id": "ce64ecc0-868d-416c-a4ba-b7f3d71ff313",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "ef96f765-e04a-4a23-a44d-b18e5ba4b426",
+            "events": [
+              {
+                "id": "8f713713-9546-42f9-a1da-7c888b04fff1",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "9d6afef4-52f8-4ac5-a259-8c7009d8267b",
+            "events": [
+              {
+                "id": "41619c9e-3d0c-4304-b67d-a22728c69c20",
+                "kind": "repeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "36609dcf-9228-45fc-b831-34f57795c883",
+        "name": "Refrão",
+        "measures": [
+          {
+            "id": "81c496d7-8b76-41c4-a803-78c95a2f5c1f",
+            "events": [
+              {
+                "id": "81c94971-2346-4d41-8c3f-a705f7f44fa9",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "e28479d2-549d-463b-9f45-8f4705054766",
+            "events": [
+              {
+                "id": "783b1821-7dd1-4da3-a601-56ec6c174a52",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "11c60771-e6c9-4d6a-9dee-9c6f690389b3",
+            "events": [
+              {
+                "id": "9c13e7a7-ab32-4209-9099-2180f4d0214b",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "b5a6163e-8a94-4dac-b435-66b4f195f16b",
+            "events": [
+              {
+                "id": "05c490de-4ce6-4357-96d5-640ad320b11e",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "49bab1f4-8df1-4737-bd35-3d65de81fc9e",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "c4ce157c-9c44-4283-ac1c-de2cdabf5064",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "ec5320ce-9552-4e49-b14b-5e8208c866a4",
+            "events": [
+              {
+                "id": "194980ce-9746-447a-b0c3-52b4ad9fb4d9",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "e568e088-3117-4b76-b003-5efbdbada787",
+            "events": [
+              {
+                "id": "6efb89b1-6ef0-47e1-b1fa-b0e279224c27",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "ce375c23-86cd-4f78-8685-63f8b1f6d57a",
+            "events": [
+              {
+                "id": "dd340c68-866b-45bd-a514-78721c980ac9",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "3b3c909f-7772-4824-941b-970acc1b98c5",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "a6e4a086-5bbb-476d-8b01-582600443f41",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "b8280769-6f8b-41a4-8a6f-b160aaa67c38",
+            "events": [
+              {
+                "id": "3fc578b6-c1f5-4ef0-b3f1-d41dc6d7cae0",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "4d11039e-261b-4d2a-a7ec-f6f2c9a54013",
+            "events": [
+              {
+                "id": "2f68ab86-02c6-44de-8199-6aad6bfe05b6",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "f388c01e-6959-4d94-88fc-656d73c9e439",
+            "events": [
+              {
+                "id": "3572b1b1-4ce6-4c5d-bb1e-5e695806725b",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "ddb259f0-2f21-467a-96c3-d45e3ccdf43e",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "186a009b-4c81-46e3-b086-975516013373",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "9488117a-673d-41a7-be05-8cc858e438d7",
+            "events": [
+              {
+                "id": "45d37c12-5fd9-4573-98c2-cedd56f45d9d",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "3734e31b-e2b0-430f-90e1-71af4e1f29d1",
+        "name": "Intro 2",
+        "measures": [
+          {
+            "id": "6dd4deea-a823-49ea-8259-aa1b55961029",
+            "events": [
+              {
+                "id": "d3730c7d-80fb-4ac7-9f0a-702b3d8c4763",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "de8f5d50-fc30-4f0a-b277-0946bd3b3c90",
+            "events": [
+              {
+                "id": "4928e027-f0a5-47a8-b82d-fc5eea6351b7",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "8bab94e2-716f-4e21-a569-9216bbc6a82b",
+            "events": [
+              {
+                "id": "076cdfab-a078-496f-bfb5-8c1d9da94e3c",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "01494913-c081-46b9-8555-7d59dacba157",
+            "events": [
+              {
+                "id": "bb8a5580-6a50-4069-bd35-231243e2188a",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "2fe894a9-055c-4b76-b124-cbe46c423ea6",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "b64373c0-2220-4131-8fe7-72fa4935b5e9",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "6614633b-a633-42b3-aa9b-c289d2cf37e0",
+            "events": [
+              {
+                "id": "234e7aed-7322-46c0-9448-a426564a2ec3",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "247f06d9-4f9c-44da-80c1-d250f22ed595",
+            "events": [
+              {
+                "id": "0dbde656-a2c6-4085-9aac-252356c46f2d",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "981d43f2-6974-4770-bcb8-a280e80850fc",
+            "events": [
+              {
+                "id": "973770dc-569a-4e97-b78c-1bb1c1512efc",
+                "kind": "repeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "88b4be83-2d41-4bcd-8ab6-1caa8377328b",
+        "name": "Verso 2",
+        "measures": [
+          {
+            "id": "d40ec0c8-d5cb-460d-9f09-24629eb1a209",
+            "events": [
+              {
+                "id": "f27bb36c-cfef-498f-9ef4-8d583f988bda",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "aae9c8a3-06cc-4424-b622-98e714bbc080",
+            "events": [
+              {
+                "id": "be5695de-a385-420e-8457-2a971459adce",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "c73e3644-cd8a-46b9-b3a4-60271f0c3031",
+            "events": [
+              {
+                "id": "e93e0abc-c3d8-4e06-928e-61401c47a98b",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "cfbe9f58-2280-41ef-9c4f-c4789f33d5dd",
+            "events": [
+              {
+                "id": "0d8e3a0b-33b3-43e7-88ff-a5b40c359953",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "cf81da3a-4db5-48b0-b557-30211ff1d135",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "c3216f72-00a2-4df6-99de-0cc7602f4bd7",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "2cc2172c-8993-45f7-9dac-130e1b0796fc",
+            "events": [
+              {
+                "id": "60209f22-81f8-4f7b-baa9-e775e73984da",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "8da244ab-9669-4385-8a33-992603253c47",
+            "events": [
+              {
+                "id": "c67965ca-5eb1-4a55-af37-22d75af12bdd",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "86174f7d-03e6-4c99-ac07-0acaa7748832",
+            "events": [
+              {
+                "id": "201b55f5-f022-4b1d-b93a-7a676354736b",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "f3c71fcb-ea71-4e4c-8765-908186a590f2",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "21872737-ba68-4967-bcd5-b0e9d6b3cf5c",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "1a5c7505-d0ce-4297-8d42-c353f1136c49",
+            "events": [
+              {
+                "id": "f01a99d6-da61-4d47-989b-af43abf7af47",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "e720f9e7-4901-41f5-9c6e-48af20158a86",
+            "events": [
+              {
+                "id": "85556a3d-c0f6-42a9-af39-b4461fd0407c",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "fb03635d-755f-46aa-90a5-a825a63d1a32",
+            "events": [
+              {
+                "id": "795a2229-c816-446b-9421-250454fc4233",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "cf23e99d-473d-4d0a-9166-268b21dc9608",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "a327aa36-20dd-4a46-bc7a-ca61470e9e78",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "09b5c0d2-ed2f-40da-932f-a359f9cd309e",
+            "events": [
+              {
+                "id": "8dad8989-827d-4362-b1a6-1df436f28af3",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "5fa58d0c-c4e6-4dc3-ad9e-4ab782d28c98",
+            "events": [
+              {
+                "id": "2a7aec3f-9ed3-47ac-861e-0a48f58098ac",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "8027f2b4-5362-47da-be7a-e9221c3f7ed7",
+            "events": [
+              {
+                "id": "fc3cc491-7dba-4fee-9676-c2f0d37b9c74",
+                "kind": "repeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bd95d731-3f9b-471f-8597-0fb89049ac14",
+        "name": "Refrão 2",
+        "measures": [
+          {
+            "id": "f2ad271d-c1fb-4f08-8d87-b4a7acd94022",
+            "events": [
+              {
+                "id": "dcba42ca-9ced-4c85-93f1-40adc8b23686",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "74c613a2-0cb4-444d-b2fd-0ac135d57960",
+            "events": [
+              {
+                "id": "c9639d32-0528-45b1-903f-1afb38b16818",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "93790a76-8236-482a-a82c-d6a269eb4515",
+            "events": [
+              {
+                "id": "b58c1445-b29e-4698-bcf3-1738d125caaa",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "90575fac-10ae-47c2-844a-5f2fe69d5d57",
+            "events": [
+              {
+                "id": "06387354-fd32-4951-b43e-213a456cfb75",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "df8ac647-63d9-42e5-a029-1e90af4abdd2",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "974487b6-3de2-4548-a7d1-daca4cc91916",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "d742ff41-287d-40b6-99d7-d521aacf8aab",
+            "events": [
+              {
+                "id": "30cc47bc-6ade-49f7-9c08-f0920cfffd71",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "790ee4e1-877f-4fdd-9a6a-4986bda90a4b",
+            "events": [
+              {
+                "id": "ede592e7-1624-482a-bd11-2f34fe4d9e71",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "48b591af-de8a-470f-bf18-abe59f835c72",
+            "events": [
+              {
+                "id": "2088d75b-f7c1-4ce9-8171-58f331b9fe2c",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "0a60bcc3-b1f9-4279-930e-2d20aa397843",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "46ee9215-b738-42b7-a170-b3a17f25cecd",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "86dbae73-4134-472b-ac43-80b89eb57acb",
+            "events": [
+              {
+                "id": "dd39fb01-6a81-4d67-a3e4-f39be3065cd4",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "b2740762-da00-4205-8e4c-e960079236af",
+            "events": [
+              {
+                "id": "e352dd56-1202-4db1-8454-45994b7e0519",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "3f66e710-b518-4afa-a3ce-fb809da6f35e",
+            "events": [
+              {
+                "id": "32662096-547f-4222-9dc0-41c53c3d9ee7",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "f1b67f2f-5136-4e6e-b06d-c1b016232f94",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "afe64704-6afa-4cc4-b8c0-a47947ba085e",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "c599be8f-95d9-40b1-ad00-f304a3e5bd80",
+            "events": [
+              {
+                "id": "42b9da72-ac5f-4fab-ab5f-833a30a96846",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "7006646d-f4a7-47a4-a3cf-5276fc159329",
+            "events": [
+              {
+                "id": "7bb0c2a5-9d5d-47d5-8dcf-64a84b6b62d3",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "437496e3-ab06-4617-95ba-370c2ecbd5f4",
+            "events": [
+              {
+                "id": "8fa9abbb-117e-4a11-8c86-54141fdf6f6e",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "9b6243e8-aba6-4360-90c8-1f31975d759b",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "36aa36f1-18d8-42de-b0ed-c0450e4e5f22",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "8525595e-5912-49cb-8a12-d833430cacd1",
+            "events": [
+              {
+                "id": "e051b3cc-ce37-4918-90a7-40a6e48f67eb",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "086d06bd-f68b-4624-bd51-7f8286e791cb",
+            "events": [
+              {
+                "id": "2f8d4987-c0c2-47e5-b712-64f33f9c029f",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "384a3b30-aa3b-4ad5-9229-b9625d7e0f59",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "3afd5fb1-3ef4-471f-8d42-08fbb1bc8ef7",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "2ac8b1a5-31f4-412f-a5af-e4c76c40e5ce",
+            "events": [
+              {
+                "id": "e4856ab1-8e65-4d74-898d-09b8129b2c45",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "26efd0e0-1457-4ac3-8d64-61e8af850957",
+            "events": [
+              {
+                "id": "39a6c4d6-81c3-4af0-bbf0-f1bcd502fbb2",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "04a361a7-e2d3-42d9-a058-0e661608736d",
+        "name": "Bridge",
+        "measures": [
+          {
+            "id": "4356c64e-6ca1-4ba8-8f78-df6d9ae3cafe",
+            "events": [
+              {
+                "id": "dfac2c51-557e-4cc9-91b8-1952bfdfa589",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "6dcb24b2-1916-40b7-8eb6-7a265ae6b2c4",
+            "events": [
+              {
+                "id": "5a2aa54b-bdaf-4aa2-9088-cde515e2fc6d",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "e1e6ab89-b5c6-48a0-9eeb-0541a2f4ea0d",
+            "events": [
+              {
+                "id": "d7624261-8d0d-4509-8256-37bb53eb6402",
+                "kind": "chord",
+                "symbol": "F"
+              }
+            ]
+          },
+          {
+            "id": "c32c99f8-4e87-4ef4-b8de-01c62b312bbe",
+            "events": [
+              {
+                "id": "f91f2409-0cdc-4edc-9fc6-d581e22701fa",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "502b634e-85cd-4250-a46d-d7e5012a7dc2",
+            "events": [
+              {
+                "id": "a1f0e9fe-3e48-45ae-a0fe-c8b695a7fc74",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "69020d67-b181-45b9-a671-e50c33023d4a",
+            "events": [
+              {
+                "id": "3279ba46-404a-48c5-8f57-f7ccc59c0127",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "b2396a75-61ae-40cf-b7e8-5489777d4261",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "6af9939c-1194-4696-8dc6-f3edcee3fe39",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "7914d0cd-f7ad-473b-a87a-62b160b9c7f0",
+            "events": [
+              {
+                "id": "dd008bfd-5232-419d-8cc6-c01903343cf3",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "14c57e21-8a1d-42fe-bb79-b9f70d2891fe",
+            "events": [
+              {
+                "id": "5c6feca0-0e88-4017-a836-9fce6716ebee",
+                "kind": "chord",
+                "symbol": "F"
+              }
+            ]
+          },
+          {
+            "id": "3e214c7a-542e-4c33-ac19-b033b937c45d",
+            "events": [
+              {
+                "id": "d7ffe008-49e1-4ae4-beef-767f92d8c89a",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "e71d386f-070e-4949-b9ec-bd0f988b11a3",
+            "events": [
+              {
+                "id": "619c0266-1a2c-4532-a99a-12f9c767bb90",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "7e476260-3d74-446e-9efb-f6a15bb84f24",
+            "events": [
+              {
+                "id": "1954eb37-05ec-4aa4-a29c-9fe44a96275d",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "3c46fcce-4992-4cd1-bc23-c5763a30cbdd",
+        "name": "Refrão 3",
+        "measures": [
+          {
+            "id": "afc68f99-70d0-4e88-ba68-8ddaa0d9c473",
+            "events": [
+              {
+                "id": "84a699e5-08c5-4235-9096-f1af332348fe",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "2955841c-a421-4329-af67-8b9d927ddc28",
+            "events": [
+              {
+                "id": "3892b728-71b1-40bc-8528-c0786b751ce3",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "f2064bb4-7b0b-43e8-9dbe-9e2540124d2e",
+            "events": [
+              {
+                "id": "c5541966-7d5d-4569-a9ae-2d6f7f33fe1f",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "d65e0504-a457-4198-b744-d4758918053c",
+            "events": [
+              {
+                "id": "a5dd7611-79ea-4663-bdaf-c3fa97b418ee",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "83da7fbe-6355-4a6f-afbb-345072d1950f",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "8bb4208e-1d8a-4c57-a213-2630cbdf15b3",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "b5480442-d06a-47fa-bc6d-4240e483a37e",
+            "events": [
+              {
+                "id": "6317d2ee-bd26-467c-ab7e-7fe73cbf740d",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "706b5bab-cefa-4b88-a66a-effe9dbde2ad",
+            "events": [
+              {
+                "id": "ae65a57f-88d6-460c-a639-ded1410450e1",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "b8fba9d1-9819-4633-8840-1d2a9a1a51fe",
+            "events": [
+              {
+                "id": "fc622e0e-8c2b-4c6c-9333-c541ab1754cc",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "daee4ed3-d9ab-40cb-b442-c5eeba73b00a",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "f4dca8cd-0bc1-4db2-a722-5442656a6140",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "e6f5b9b0-8891-45ce-b005-f758a52dafe1",
+            "events": [
+              {
+                "id": "81540813-7348-406b-a297-57974971dd78",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "553c4a2f-39ea-4770-9c35-b1bea0f28e35",
+            "events": [
+              {
+                "id": "d183d51b-6611-4f1e-8f51-9e81e33602a0",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "f0ff6e83-4763-497a-b280-d3c721f23fe0",
+            "events": [
+              {
+                "id": "4df42bf6-0552-47c3-8812-469ed8364424",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "db9bd81c-99ad-4db8-8984-e7806cd04fae",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "b278239f-e358-4898-8557-b9c66ff4a4bc",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "26f815ad-3c43-40a0-b6ff-39b822a4ea27",
+            "events": [
+              {
+                "id": "b69b581c-7d8f-4af1-92f1-d4bd354749af",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "822730fc-1bcb-4cc9-b4ef-2e5646307f4c",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "36cf8016-2b9a-43f5-8870-55511cbf81f3",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "201d402f-8187-43ea-97e4-fcd1ce25d8ef",
+            "events": [
+              {
+                "id": "85a1a316-54d4-44eb-a442-e32fe81473c0",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "7e6a45f0-894d-48b5-aabb-b5e5d4a4746c",
+            "events": [
+              {
+                "id": "2fd0cd63-e894-49ec-8de3-b0ee37b964ed",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "2769fcac-42a0-4dbb-90f4-cc674be0de3a",
+            "events": [
+              {
+                "id": "8df18730-dd57-41fa-887f-714714d802a3",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "f109a1e3-1f6e-41c5-a5c3-4d0b3f916f25",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "8cf74b71-b2c4-49fc-981e-68d22761c7e4",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "f8504368-bc1c-49f0-b0c5-e6b44149d6ed",
+            "events": [
+              {
+                "id": "b2ce6d9c-66e6-4c68-a50b-78b9ee02ef6b",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "8bbc9617-8ad9-4a56-9bcc-ec86c0bd6bde",
+            "events": [
+              {
+                "id": "744a6a4e-a0ce-4721-a40b-3ad7f64f4d9b",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "96096514-28c6-4c90-aeb4-12bda5dfa540",
+            "events": [
+              {
+                "id": "58119f8a-d284-4254-bc5a-a540b78abb45",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "0897d7bf-509e-43d5-b8a6-3cfddb0d8a6c",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "be21bf4b-5eec-44bc-86c4-0c87f7b28afa",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "e1ddaa47-afbe-4303-a234-32d4af848e77",
+            "events": [
+              {
+                "id": "07ccf9d0-a9cd-4e25-8121-b3ecdaec4f32",
+                "kind": "chord",
+                "symbol": "A/E"
+              }
+            ]
+          },
+          {
+            "id": "46dbcd92-8cb8-41d9-a230-75d9ef98753b",
+            "events": [
+              {
+                "id": "3d70b426-bb63-42fb-b8e6-8b4a3780ba4c",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "8ee4f9a4-8522-404f-9a58-a9a2323021f4",
+            "events": [
+              {
+                "id": "805a06fe-bf29-470e-bdbe-c1aa6b58e7f7",
+                "kind": "repeat"
+              }
+            ]
+          },
+          {
+            "id": "28cc20e6-3c66-45b5-afa8-ec821623da67",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "1e8aba66-fc69-4f9b-a854-c655550f02c3",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "d0350a3b-2684-4297-a69d-0f8a75f809d7",
+            "events": [
+              {
+                "id": "a264dbb8-79b1-405c-ade6-d2f3762e6fb3",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "38a4803f-cf10-4b77-8881-101996d51f4b",
+            "events": [
+              {
+                "id": "4a86ca1c-89f8-4489-b3f5-8dfc5fde7915",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "a7b8097f-d691-4b1a-a5b9-dfe6eef49d66",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "b246b601-37f4-48b3-ae52-9cc4dfa78ce3",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "e6451635-3694-4992-95f4-a3368218312b",
+            "events": [
+              {
+                "id": "d7ba2d89-d289-4e3d-9459-7acf8295a3f7",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "7e9f25cc-f8ce-440b-8ac4-368d572d474b",
+            "events": [
+              {
+                "id": "31a5b57f-849c-4c5f-9fe5-1936386c174a",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "2efa38c0-c41a-4f92-b02f-4dc33999efe9",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "c4701cc7-3c5a-43ad-97f1-1243773ed7e6",
+                "kind": "chord",
+                "symbol": "Bb"
+              }
+            ]
+          },
+          {
+            "id": "471eb8b1-3fd6-4215-94c9-b41083d26636",
+            "events": [
+              {
+                "id": "f6bf7044-ed16-4eba-a20e-214a1c58c220",
+                "kind": "chord",
+                "symbol": "C"
+              }
+            ]
+          },
+          {
+            "id": "e0a7d6f1-f103-4820-bad0-c34ae1e7cd55",
+            "events": [
+              {
+                "id": "f61fd888-2c54-4c8e-a719-06d309e57a3f",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "fa58e2ea-9a86-4a3c-ba63-b87cc81c86db",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "663e6251-1d47-4c3d-8a7f-92ea2267f517",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "artist": "Foo Fighters",
+    "key": "D"
+  },
+  "presentation": {
+    "chords": {},
+    "sections": {}
+  },
+  "printSettings": {
+    "paper": "A4",
+    "orientation": "portrait",
+    "margins": "normal",
+    "chordFontPt": 14,
+    "sectionFontPt": 16,
+    "annotationFontPt": 10,
+    "showDurations": false,
+    "colorMode": "color"
+  }
+}

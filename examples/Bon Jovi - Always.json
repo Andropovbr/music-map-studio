@@ -3,6 +3,8 @@
   "song": {
     "id": "5c425bac-6b5c-4037-afef-acdfc968727e",
     "title": "Always",
+    "artist": "Bon Jovi",
+    "key": "E",
     "timeSignature": {
       "numerator": 4,
       "denominator": 4
@@ -11,7 +13,7 @@
       {
         "id": "217a5a73-5e60-41bc-bcc5-71edebdf561d",
         "name": "Intro",
-        "annotation": "Tocar o tema no primeiro e terceiro compasso",
+        "annotation": "Tocar o tema no E e C#m",
         "measures": [
           {
             "id": "bdcfac08-d7b3-4e7f-b2dd-bf1a8d37fc6b",
@@ -20,7 +22,7 @@
                 "id": "acb8e29b-c71e-4fcb-8d89-7a2366844051",
                 "kind": "chord",
                 "symbol": "E",
-                "annotation": "Tocar acorde na cabeça do compasso e o tema no 2E"
+                "annotation": "Tema no 2E"
               }
             ]
           },
@@ -41,17 +43,16 @@
                 "id": "337160ed-41a0-4e01-bab3-b5609ab6fc29",
                 "kind": "chord",
                 "symbol": "C#m",
-                "annotation": "Tocar acorde na cabeça do compasso e o tema no 2E",
                 "duration": {
                   "numerator": 2,
                   "denominator": 1
-                }
+                },
+                "annotation": "Tema no 2E"
               },
               {
                 "id": "e795a830-463a-4e83-a9b7-f9add5a3ff07",
                 "kind": "chord",
                 "symbol": "B",
-                "annotation": "Não tocar",
                 "duration": {
                   "numerator": 2,
                   "denominator": 1
@@ -125,7 +126,49 @@
             ]
           },
           {
+            "id": "184fb9e5-9d34-4c5a-9876-23fc2d2573af",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "3ab3146e-c4d6-4215-84bf-9d1fd1ddd724",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "49f42235-acfa-49a6-b511-5a28a59aec3d",
+            "events": [
+              {
+                "id": "772ee300-fafa-4676-a86e-e1578aca9621",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "fe0c95f9-88a4-4d78-895f-02bbc18aedd5",
+            "events": [
+              {
+                "id": "4ec5e595-e53c-4e7a-b2f5-1bfcd3577203",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "01dee5bb-b1e7-4030-a6aa-dcb39f34104b",
+            "events": [
+              {
+                "id": "ee757fff-ca64-4125-ae2f-88ed3c7d5138",
+                "kind": "chord",
+                "symbol": "G#m7"
+              }
+            ]
+          },
+          {
             "id": "94a29ece-e3a0-42b9-8f10-13f7bb97359f",
+            "lineBreakBefore": true,
             "events": [
               {
                 "id": "1567f465-29ba-4236-9355-f755becc872e",
@@ -187,10 +230,1197 @@
             ]
           }
         ]
+      },
+      {
+        "id": "6029925c-fbc1-4107-8818-715a4453a0f5",
+        "name": "Pré refrão",
+        "measures": [
+          {
+            "id": "9c92bc06-be7f-46cd-8959-bec5ef9b6927",
+            "events": [
+              {
+                "id": "7604d74b-0241-4eaf-9180-842c5c6d56c3",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "7ce51ab2-253d-45d3-95f4-1d93774b640b",
+            "events": [
+              {
+                "id": "82e8b1a5-3c17-4dea-a9de-8b958a37db42",
+                "kind": "chord",
+                "symbol": "B/D#"
+              }
+            ]
+          },
+          {
+            "id": "3fcf8a71-76bc-4a1b-8f36-8398d41f700f",
+            "events": [
+              {
+                "id": "5c0a96f6-651f-4a4e-9c3d-0d38d3788f89",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "1ccb2be8-d37c-4b50-80cd-c47edbf8f00a",
+            "events": [
+              {
+                "id": "2906b28c-e6d3-428a-b779-891f2d562e95",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "b1af8089-209a-4dac-aca5-47ffb3eae777",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "51df073b-3d4e-45eb-8b2e-aa49014efd30",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ee2e9a38-f582-49cd-a8dd-2455116ad621",
+        "name": "Refrão",
+        "annotation": "Tocar tema no B",
+        "measures": [
+          {
+            "id": "4645e685-796d-43e7-b8f4-cb711ee14018",
+            "events": [
+              {
+                "id": "3fe26eff-44f5-41ed-904a-af02978cb79e",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "78c08024-83a9-4eb1-ab17-abe02310545f",
+            "events": [
+              {
+                "id": "6654c1ca-f28b-4a4a-b2db-360683b5d808",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "c4288ba4-7744-4f68-871f-0bc7f6d9e6dc",
+            "events": [
+              {
+                "id": "1e086505-f218-442e-abdd-ac8ee43b1b97",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "e5359a8e-ba77-418c-9146-599fd3da983c",
+            "events": [
+              {
+                "id": "0851ee27-1271-4471-a3d7-816636d57651",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "07d2d5a0-17b0-4b0a-96f1-81d6c61fce0b",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "b66c0c5c-6965-4d44-85db-9f6c014d27ae",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "781fcf5f-8024-44f1-8461-86cb435ab51e",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "c5f1d690-16a0-4aa0-ba26-04650146b58d",
+            "events": [
+              {
+                "id": "4eec768b-ea7a-4c39-a74e-d45ca52e9e40",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "a76a6097-f3fd-4e28-8fe6-7109419e1f00",
+            "events": [
+              {
+                "id": "ae52258e-5ada-4651-8521-b6e4e20c96b6",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "a906e988-6cbf-404b-b2a9-f975f47cdd8e",
+            "events": [
+              {
+                "id": "300417ba-cfe2-49d0-98b8-dc29a8721353",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "cb4802bf-57d0-4651-b808-df22d669c524",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "8b114f7c-0347-4c92-aad1-8ab9a6a45269",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "ad7816a7-2984-4f74-936c-a5962b5071ad",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "aa5ae6e6-3ebc-4ca6-ad30-8a7c77365a0a",
+            "events": [
+              {
+                "id": "f4aeea35-45ff-44c2-8a31-4a2ba915ddc6",
+                "kind": "chord",
+                "symbol": "B/F#"
+              }
+            ]
+          },
+          {
+            "id": "62c90680-f9b1-488b-8968-273829129f7d",
+            "events": [
+              {
+                "id": "6765e5e4-e6cc-4406-8bdf-4022f19205c2",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "8e0b93fe-bea2-42a8-a5e7-c25d93b757d7",
+            "events": [
+              {
+                "id": "51794491-b712-4977-aee5-52b6beb03f47",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "2b13366a-ce38-45af-bd9d-56294f9e202c",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "70fa1c71-1ce1-4aee-9cd3-90f680a9ea3b",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "495acdcd-9140-4c12-83c9-dc78260c326a",
+        "name": "Cauda",
+        "measures": [
+          {
+            "id": "a689927d-d209-46d5-9a10-10aa3c57088d",
+            "events": [
+              {
+                "id": "c755ff8c-dce9-4a4d-84fc-a48db4e5973d",
+                "kind": "chord",
+                "symbol": "C#m",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "aee20ddf-767d-4e59-8a22-b6de4a0f1116",
+            "events": [
+              {
+                "id": "a42f82a0-226c-48d9-9f0a-c5d85a9ef8c9",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 3,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "28806950-e7df-4824-872e-b9880aba4a7c",
+                "kind": "chord",
+                "symbol": "B/A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c2a97281-5abd-4fb3-adaf-d02a06605926",
+        "name": "Verso 2",
+        "measures": [
+          {
+            "id": "3a8a96af-9907-413d-8a15-cf2608d41bda",
+            "events": [
+              {
+                "id": "e88ecdf5-ef8f-4fc0-822e-cd94018f18d1",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "fdf10af9-2a08-4af2-86f2-7acd90a81a86",
+            "events": [
+              {
+                "id": "9ab53988-2aad-4d91-9802-a8759de83d27",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "5392c701-55a2-4df3-9685-9b524b9a6ca5",
+            "events": [
+              {
+                "id": "76407f1c-91cc-47e5-88c2-ddce73b8f54d",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "917dd107-942d-4d17-8f67-53ceb984fdd8",
+            "events": [
+              {
+                "id": "e9e14408-3572-46db-a506-d41e8fef3a78",
+                "kind": "chord",
+                "symbol": "G#m7"
+              }
+            ]
+          },
+          {
+            "id": "f5f1a706-2839-49e6-b1af-2e23bfd47354",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "b7d87285-1b17-4959-ab0a-f6edf3ea4cd9",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "38ac1e71-6e30-4c37-b4fa-1086dd07162f",
+            "events": [
+              {
+                "id": "1d4ac3ab-a913-421f-8ceb-26c37e088fac",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "1b9e6bc7-9517-437e-b118-15b223d5b784",
+            "events": [
+              {
+                "id": "313eb205-2594-4712-99ee-13124d493c2c",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "7e95cfa9-c6a9-44e9-b75e-12dbfb285dcd",
+            "events": [
+              {
+                "id": "43784a12-1f07-4059-9373-61c9bea84e5d",
+                "kind": "chord",
+                "symbol": "G#m7"
+              }
+            ]
+          },
+          {
+            "id": "57b4309a-97a9-498e-baff-b976e99613f3",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "634fc056-2e8e-4541-be12-01285c6e0c60",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "54269bcf-e8bb-4969-9215-07a03c8e985e",
+            "events": [
+              {
+                "id": "24fb477b-ed3c-4b1e-b85b-e225448db53e",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "83c74275-aaed-4f85-a1e3-89de3d3807b3",
+            "events": [
+              {
+                "id": "c1e9005e-7008-4022-9539-713e47885d38",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "4ba50140-8284-4aca-ad83-c218f36ce7f7",
+            "events": [
+              {
+                "id": "91d2b1c8-bed7-43a9-8e57-0a231b72c1a0",
+                "kind": "chord",
+                "symbol": "G#m7",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "320b4c8e-c935-45ba-8ad7-d8c2edf251b2",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "cfed2558-1c54-432c-9d0c-7bd73fb2308d",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "1a77aa7c-372f-493b-bdcf-47eebaaccf1a",
+        "name": "Pré refrão 2",
+        "measures": [
+          {
+            "id": "39a7eb84-a9af-4819-aba6-8394082dfc75",
+            "events": [
+              {
+                "id": "f06ade9f-c7bf-4acc-a5c8-2cefe3a22448",
+                "kind": "chord",
+                "symbol": "C#m"
+              }
+            ]
+          },
+          {
+            "id": "4b7bd33e-f5a9-4b0a-a4c0-2fad4ca488f2",
+            "events": [
+              {
+                "id": "baa82c3e-2ac6-427e-b49c-836d824ffe2d",
+                "kind": "chord",
+                "symbol": "B/D#"
+              }
+            ]
+          },
+          {
+            "id": "a39bc611-c632-4ee7-add7-ec16a6b5cca5",
+            "events": [
+              {
+                "id": "81a9af5b-49af-4973-88f1-109d35cdbe30",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "11fe7d5b-37ce-431f-8a73-fd605429cb1b",
+            "events": [
+              {
+                "id": "11f94d02-49be-4693-9067-ad089063c9fa",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "2cb0ccf9-8b3b-4882-8999-12f83887ab3c",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "6d9cd7c3-5036-4078-9de7-dab6c52f43c1",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "7292f8bb-7f08-4184-b651-9497e33391da",
+        "name": "Refrão 2",
+        "measures": [
+          {
+            "id": "4cddc327-1021-4556-ac99-7fa98b6db9a8",
+            "events": [
+              {
+                "id": "7d5476a0-9523-471b-b9bf-d169a8f763b6",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "c99635b7-e5f9-495e-b709-c23eed28508d",
+            "events": [
+              {
+                "id": "898403af-079e-4d1a-81d5-2ec4c9497f3b",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "a79a55a9-b50c-4ffc-9ace-348a8900c87a",
+            "events": [
+              {
+                "id": "79eca2d3-78c5-4ce6-906c-7826876174da",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "385269f5-0e8b-49fe-9585-28b2a38fce54",
+            "events": [
+              {
+                "id": "6e0d54a7-4bda-4d03-b1c3-f7b8e432182b",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "c0165482-731c-400b-8591-b5f8568eb1b9",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "5597e873-ae3f-4522-9e35-98766cb19c95",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "4f0f00c1-ac67-496a-939f-98a9133609f5",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "b4b1381c-0e1a-4850-9fc8-e2b45caf3ac9",
+            "events": [
+              {
+                "id": "3ddca6bb-0511-4d29-a077-a08df5f78277",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "25044545-58a0-4d20-8370-43b9eee8150f",
+            "events": [
+              {
+                "id": "fb523027-6a1b-4e76-851f-cbbe39a45e00",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "c52d0704-264d-4efd-b57f-5d9631c37e68",
+            "events": [
+              {
+                "id": "0c087585-1e15-4da0-8853-874900fd4843",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "6668a965-7397-43da-87b2-29a59d28a16d",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bce8e40a-8289-4b60-8439-be38923f4f16",
+        "name": "Bridge",
+        "measures": [
+          {
+            "id": "59e97412-71c5-49a2-a364-7b3973d80daa",
+            "events": [
+              {
+                "id": "c826dabb-a25a-4225-9cc7-f4756ef0cfe4",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "cffbba1b-6e97-46ba-b92f-c762e0d5473e",
+            "events": [
+              {
+                "id": "2dc9ed10-ca46-43e1-89c4-f6bb42fa43ff",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "6ff19388-173d-429e-9080-b8ead6e72455",
+            "events": [
+              {
+                "id": "1428b22c-6a47-419e-82b4-10ab1d17eb1f",
+                "kind": "chord",
+                "symbol": "D"
+              }
+            ]
+          },
+          {
+            "id": "943fd744-7638-4591-8930-74720f08ba95",
+            "events": [
+              {
+                "id": "27699ab9-50b0-4bf6-8faa-1361a9151f6a",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "d8caa42f-b869-4303-bcb9-29a071edea0f",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "642d72da-087c-4e1b-9c77-0238531c089d",
+                "kind": "chord",
+                "symbol": "Bm"
+              }
+            ]
+          },
+          {
+            "id": "4ff157cc-8927-4120-8d1e-e63a11efd787",
+            "events": [
+              {
+                "id": "ed69c1f6-c62e-4e95-9b19-927297ff99b0",
+                "kind": "chord",
+                "symbol": "G"
+              }
+            ]
+          },
+          {
+            "id": "86d39b89-38b2-4c2c-a66f-cdea0ae14ca7",
+            "events": [
+              {
+                "id": "8926c861-75a7-4120-b24a-14ac658cdb63",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "357e7b36-45e1-4bf8-8266-1c80e44f66bd",
+            "events": [
+              {
+                "id": "67ba8c9f-eab9-4819-9166-f68b5e07aa69",
+                "kind": "repeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e37b32bb-405e-4c02-aa5a-130f6ad6ca72",
+        "name": "Solo",
+        "measures": [
+          {
+            "id": "b135edfd-eb49-4c90-beda-913b6d38d391",
+            "events": [
+              {
+                "id": "29a4e884-e4ec-401f-bc96-6614b0d84879",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "d94a9d3a-b91c-4f5c-a0b9-b89fcfabce64",
+            "events": [
+              {
+                "id": "e5aec95d-fd2c-406a-9f6c-bf727451e487",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "912b5948-6993-4c76-8605-bbc318280f5a",
+            "events": [
+              {
+                "id": "63963872-7ef3-48e0-af0a-2b05edb06142",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "d3688725-7be5-405e-80b7-26a518a8faeb",
+            "events": [
+              {
+                "id": "bc94e78b-b3c2-4713-99ff-4f827f2599f4",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "3951b525-9b32-49c4-89b2-581e3701c4c9",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "7746a6d3-6e88-49fb-8983-f78e13bafe30",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "5c9c8978-8a3f-44f7-a0c3-5b6623060751",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "00f47888-5e2f-4e4d-a50b-87f6207f1472",
+            "events": [
+              {
+                "id": "b169f304-9233-4581-8605-fa06ab80e5d4",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "8b6e20fa-4eb1-47a3-bf43-c2cbd3ba0c69",
+            "events": [
+              {
+                "id": "43194a0b-82c3-4544-bed9-f1cd1db7c953",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "8a088023-b3b1-4cca-beda-3b337518fc54",
+            "events": [
+              {
+                "id": "04a95a4c-2aec-400c-887c-b3346b7121ef",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "04fd54ec-42c8-428f-875b-8603a4926036",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "3feead6c-1bf5-49b6-9d93-358f0cf88490",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "d7b63071-6762-4f6c-bc5b-0f76bb9b1c48",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "db088bc9-6463-4534-b5ce-ae2653cf3920",
+            "events": [
+              {
+                "id": "cc8fdb6b-d6af-4fdf-843c-d6e4383f16f4",
+                "kind": "chord",
+                "symbol": "B/F#"
+              }
+            ]
+          },
+          {
+            "id": "914551c1-eb07-45cd-b43e-280f6ea23385",
+            "events": [
+              {
+                "id": "28f4aa25-ac81-4915-99f9-616846e0cf52",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "d233d06b-e201-40f9-b4b1-a4247c69657f",
+            "events": [
+              {
+                "id": "b90f5ba8-a3eb-41c4-9ffd-0eb14df64875",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "7c241d10-bb07-45c2-b59c-ed5666a5f2d9",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "3546a3c9-ff29-4a2c-9541-c6f689f5f051",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "359ef221-2073-4198-835d-4b63e3da75ff",
+        "name": "Pré refrão 3",
+        "measures": [
+          {
+            "id": "73e73f5a-ace9-4493-a4bf-1e8cd83584e8",
+            "events": [
+              {
+                "id": "39976887-04d7-4310-a3da-2653a018edc6",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "efd51857-1c71-4627-b031-6425bd0e0954",
+            "events": [
+              {
+                "id": "ea63cbd6-556b-4951-ab67-94268f689d19",
+                "kind": "chord",
+                "symbol": "B"
+              }
+            ]
+          },
+          {
+            "id": "a5387b49-4008-406f-8bb9-e81e33753154",
+            "events": [
+              {
+                "id": "d0aaccd9-9f6d-45b0-b562-d5913aab6171",
+                "kind": "chord",
+                "symbol": "A/C#"
+              }
+            ]
+          },
+          {
+            "id": "5e2678ae-961f-457a-ba29-cb07c62706c2",
+            "events": [
+              {
+                "id": "6869b009-0632-4876-8012-ad7612885839",
+                "kind": "chord",
+                "symbol": "B/D#",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "c475be28-8dce-40d0-9296-20aa35059506",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "8aca2f8b-0879-49dd-9c37-c4646f8b262d",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dff2b255-0067-4807-a05b-a14333c6691d",
+        "name": "Refrão 3",
+        "measures": [
+          {
+            "id": "befda2c0-8189-44f9-8587-c50bd6065a66",
+            "events": [
+              {
+                "id": "15e7f95b-7d35-4049-8269-eaf89abf3a62",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "fe5c3d52-2e08-4267-b6c4-658c8cf9ed7c",
+            "events": [
+              {
+                "id": "5149f1db-c0dc-4feb-b500-c8532ad2c9e4",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "d93e88e0-07c9-47eb-8f46-305b43dd4a53",
+            "events": [
+              {
+                "id": "682eb7bf-00a9-414c-b632-0ba02304035b",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "2e41ca44-03dd-4e00-9fc6-9ad2cca2361c",
+            "events": [
+              {
+                "id": "fa5549aa-dbac-45de-b6f2-5d4cf9e30f28",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "296a76e3-6c43-4c17-b7de-9c2e11596e9e",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "faf5e8a6-930a-4493-846e-15e7cc7b4d11",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "8af1ae19-a169-4d6c-a4be-b98743b1c84a",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "2606568e-402c-43e7-9f8b-c8afa7880f24",
+            "events": [
+              {
+                "id": "c4158a06-74da-41bd-87ec-e0a06dd5e0f7",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "73bbceac-efa7-4822-a4c7-9694717f4c5f",
+            "events": [
+              {
+                "id": "a0950abc-90db-4464-b27a-979efff611e8",
+                "kind": "chord",
+                "symbol": "F#m"
+              }
+            ]
+          },
+          {
+            "id": "fb84f15b-3100-4ce5-883f-4ac6338bf386",
+            "events": [
+              {
+                "id": "e7ed3e34-1386-4a99-b3bc-2a93fba76dc1",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "32a3a946-4b84-4528-a269-31976dd3124e",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "2a45a8bb-f7c5-4332-927f-51023c6d1fc4",
+            "lineBreakBefore": true,
+            "events": [
+              {
+                "id": "3b48b7f3-8fdd-4d2d-9e56-a5e874e8b6b7",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "f67d37b7-fa9c-4a78-b703-327c1496bea4",
+            "events": [
+              {
+                "id": "c2919c05-45c8-43db-b852-08dad46ef83a",
+                "kind": "chord",
+                "symbol": "B/F#"
+              }
+            ]
+          },
+          {
+            "id": "a1613fab-64c1-43ad-ab0a-a2aa3f036121",
+            "events": [
+              {
+                "id": "dc8afee7-7c6e-4de8-9ae2-6044835e5e0c",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          },
+          {
+            "id": "0b41d2af-abd5-459a-9eae-684e5c768bbd",
+            "events": [
+              {
+                "id": "56f959cf-5ebb-41ac-9e0d-2879b8760ec1",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "84700a04-b353-4ce5-bdd5-a58661b8e520",
+                "kind": "chord",
+                "symbol": "A",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "f446b124-fcd6-4f0c-be04-33ef925ec8df",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 1,
+                  "denominator": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "075a9edf-8a01-4d2c-9932-c95a06ea1f29",
+        "name": "Outro",
+        "measures": [
+          {
+            "id": "cd5a9775-42f6-4226-8a3b-7603ae47f2a7",
+            "events": [
+              {
+                "id": "c96d16c6-8e28-4ba5-9c6e-10b068a43a9d",
+                "kind": "chord",
+                "symbol": "E"
+              }
+            ]
+          },
+          {
+            "id": "806a2232-19da-47d1-b309-18ed9902b1a9",
+            "events": [
+              {
+                "id": "66ec0008-2a2c-43de-97ad-084c30770173",
+                "kind": "chord",
+                "symbol": "B",
+                "annotation": "Tema no 2E"
+              }
+            ]
+          },
+          {
+            "id": "9b34177e-e556-440c-835a-93623355eb7e",
+            "events": [
+              {
+                "id": "e3f53be4-f2e1-4eef-8601-bfd71520dc7c",
+                "kind": "chord",
+                "symbol": "C#m",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              },
+              {
+                "id": "696d6bde-d0ef-4e1b-aa7f-4c3a9426b979",
+                "kind": "chord",
+                "symbol": "B",
+                "duration": {
+                  "numerator": 2,
+                  "denominator": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "7f79c6fa-0ed8-4e78-8aa9-9cc56a0a919f",
+            "events": [
+              {
+                "id": "aef88575-5733-4003-bfa8-4ead42774387",
+                "kind": "chord",
+                "symbol": "A"
+              }
+            ]
+          }
+        ]
       }
-    ],
-    "artist": "Bon Jovi",
-    "key": "E"
+    ]
   },
   "presentation": {
     "chords": {
@@ -202,6 +1432,33 @@
       },
       "e795a830-463a-4e83-a9b7-f9add5a3ff07": {
         "color": "#FF0000"
+      },
+      "6654c1ca-f28b-4a4a-b2db-360683b5d808": {
+        "color": "#ff0000"
+      },
+      "4eec768b-ea7a-4c39-a74e-d45ca52e9e40": {
+        "color": "#ff0000"
+      },
+      "c755ff8c-dce9-4a4d-84fc-a48db4e5973d": {
+        "color": "#ff0000"
+      },
+      "898403af-079e-4d1a-81d5-2ec4c9497f3b": {
+        "color": "#ff0000"
+      },
+      "3ddca6bb-0511-4d29-a077-a08df5f78277": {
+        "color": "#ff0000"
+      },
+      "e5aec95d-fd2c-406a-9f6c-bf727451e487": {
+        "color": "#ff0000"
+      },
+      "5149f1db-c0dc-4feb-b500-c8532ad2c9e4": {
+        "color": "#ff0000"
+      },
+      "c4158a06-74da-41bd-87ec-e0a06dd5e0f7": {
+        "color": "#ff0000"
+      },
+      "66ec0008-2a2c-43de-97ad-084c30770173": {
+        "color": "#ff0000"
       }
     },
     "sections": {}
