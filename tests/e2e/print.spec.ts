@@ -380,3 +380,139 @@ test('preserva_quebras_explicitas_na_previa_e_no_pdf_a4_multipagina', async ({ p
     expect(afterBreak!.x!).toBeGreaterThan(explicitBreak!.x!)
   }
 })
+
+function chordMeasure(id: string, symbol: string, lineBreakBefore?: true): Measure {
+  return { id, events: [{ id, kind: 'chord', symbol }], lineBreakBefore }
+}
+
+function repeatMeasure(id: string, lineBreakBefore?: true): Measure {
+  return { id, events: [{ id, kind: 'repeat' }], lineBreakBefore }
+}
+
+test('compacta a prévia com contagens selecionáveis, nomes acessíveis e números originais', async ({ page }) => {
+  await openProject(page, {
+    ...project,
+    presentation: { chords: {}, sections: {} },
+    song: { ...project.song, sections: [
+      { id: 'verse', name: 'Verso', measures: [
+        ...Array.from({ length: 4 }, (_, index) => [
+          chordMeasure(`d-${index}`, 'D', index > 0 ? true : undefined),
+          chordMeasure(`a-${index}`, 'A/E'),
+          chordMeasure(`g-${index}`, 'G'),
+          repeatMeasure(`g-repeat-${index}`),
+        ]).flat(),
+        repeatMeasure('after-verse', true),
+      ] },
+      { id: 'chorus', name: 'Refrão', measures: [
+        repeatMeasure('chorus-first'), repeatMeasure('chorus-second', true),
+        chordMeasure('chorus-third', 'Em', true),
+      ] },
+    ] },
+  })
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+
+  const paper = page.getByRole('article', { name: 'Mapa para impressão' })
+  const verse = paper.getByRole('region', { name: 'Verso' })
+  const chorus = paper.getByRole('region', { name: 'Refrão' })
+  const firstVerse = verse.getByRole('group', { name: 'Compasso 1', exact: true })
+  const firstChorus = chorus.getByRole('group', { name: 'Compasso 1', exact: true })
+  await expect.soft(verse.getByRole('group', { name: /^Compasso \d+$/ })).toHaveCount(5)
+  await expect.soft(chorus.getByRole('group', { name: /^Compasso \d+$/ })).toHaveCount(2)
+  await expect.soft(firstVerse).toHaveAccessibleDescription('4 execuções no total, compassos 1 a 16')
+  await expect.soft(firstChorus).toHaveAccessibleDescription('2 execuções no total, compassos 1 a 2')
+  await expect(verse.getByRole('group', { name: 'Compasso 17' }).getByRole('img', { name: 'Repetição do compasso anterior' })).toHaveText('%')
+  await expect(chorus.getByRole('group', { name: 'Compasso 3' }).getByText('Em', { exact: true })).toBeVisible()
+  await expect(paper.getByText('×1', { exact: true })).toHaveCount(0)
+
+  for (const [measure, markerText, anchor] of [
+    [firstVerse, '×4', firstVerse.getByText('D', { exact: true })],
+    [firstChorus, '×2', firstChorus.getByRole('img', { name: 'Repetição do compasso anterior' })],
+  ] as const) {
+    const marker = measure.getByText(markerText, { exact: true })
+    await expect(paper.getByText(markerText, { exact: true })).toHaveCount(1)
+    await expect(marker).toBeVisible()
+    const markerBox = (await marker.boundingBox())!
+    const anchorBox = (await anchor.boundingBox())!
+    expect(Math.abs(markerBox.y + markerBox.height / 2 - anchorBox.y - anchorBox.height / 2)).toBeLessThan(5)
+    expect(anchorBox.x - (markerBox.x + markerBox.width)).toBeGreaterThanOrEqual(0)
+    expect(anchorBox.x - (markerBox.x + markerBox.width)).toBeLessThan(20)
+    await page.mouse.move(markerBox.x, markerBox.y + markerBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(markerBox.x + markerBox.width - 1, markerBox.y + markerBox.height / 2, { steps: 5 })
+    await page.mouse.up()
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(markerText)
+  }
+})
+
+const pdfLayouts = [
+  { orientation: 'portrait', margins: 'normal', fillerLines: 47, pageHeight: 1009 },
+  { orientation: 'portrait', margins: 'narrow', fillerLines: 50, pageHeight: 1062 },
+  { orientation: 'landscape', margins: 'normal', fillerLines: 29, pageHeight: 680 },
+  { orientation: 'landscape', margins: 'narrow', fillerLines: 32, pageHeight: 733 },
+] as const
+
+for (const { orientation, margins, fillerLines, pageHeight } of pdfLayouts) {
+  test(`mantém o início do grupo junto de ×N no PDF ${orientation}/${margins}`, async ({ page, browserName }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'A exportação PDF do Playwright é exclusiva do Chromium.')
+    const chordLines = Array.from({ length: 92 }, (_, index) => `CIFRA${String(index).padStart(3, '0')}`)
+    const noteLines = Array.from({ length: 106 }, (_, index) => `NOTA${String(index).padStart(3, '0')}`)
+    const rowChords = Array.from({ length: 32 }, (_, index) => `G${String(index).padStart(2, '0')}`)
+    const longMeasures: Measure[] = Array.from({ length: 2 }, (_, index) => [
+      { id: `tall-${index}`, lineBreakBefore: index > 0 ? true as const : undefined, events: [
+        { id: `tall-${index}`, kind: 'chord' as const, symbol: ['B', ...chordLines].join('\n'), annotation: noteLines.join('\n') },
+        { id: `end-${index}`, kind: 'chord' as const, symbol: 'Eb7' },
+      ] },
+      ...rowChords.map((symbol, position) => chordMeasure(`row-${index}-${position}`, symbol)),
+    ]).flat()
+    await openProject(page, {
+      ...project,
+      presentation: { chords: {}, sections: {} },
+      song: { ...project.song, sections: [
+        { id: 'base', name: 'BASE', annotation: [...Array(fillerLines).fill('Contagem de entrada'), 'FIMBASE'].join('\n'),
+          measures: [chordMeasure('base-chord', 'F7')] },
+        { id: 'tall', name: 'GRUPOALTO', measures: longMeasures },
+        { id: 'repeat', name: 'GRUPOPERCENTUAL', measures: [
+          repeatMeasure('percent-1'), repeatMeasure('percent-2', true), repeatMeasure('percent-3', true),
+          chordMeasure('outro', 'Ab7', true),
+        ] },
+      ] },
+      printSettings: { ...project.printSettings, orientation, margins },
+    })
+
+    const pdf = await page.pdf({
+      path: testInfo.outputPath(`grupos-${orientation}-${margins}.pdf`), preferCSSPageSize: true, printBackground: true,
+    })
+    const runs = extractPdfTextRuns(pdf).flatMap((pageRuns, pageIndex) => pageRuns.map(run => ({ ...run, pageIndex })))
+    const find = (label: string) => {
+      const matches = runs.filter(run => run.text === label)
+      expect.soft(matches, label).toHaveLength(1)
+      return matches[0]!
+    }
+    const first = find('B')
+    const baseEnd = find('FIMBASE')
+    expect(baseEnd.pageIndex).toBe(0)
+    expect(pageHeight - baseEnd.y!).toBeGreaterThan(0)
+    expect(pageHeight - baseEnd.y!).toBeLessThan(135)
+    expect(find('CIFRA091').pageIndex).toBeGreaterThan(first.pageIndex)
+    expect(find('NOTA105').pageIndex).toBeGreaterThan(find('NOTA000').pageIndex)
+    expect(find('G31').y! > find('G00').y! || find('G31').pageIndex > find('G00').pageIndex).toBe(true)
+    expect.soft(runs.map(run => run.text).filter(label => /^(?:B|CIFRA\d{3}|NOTA\d{3}|Eb7|G\d{2}|%|Ab7)$/.test(label)))
+      .toEqual(['B', ...chordLines, ...noteLines, 'Eb7', ...rowChords, '%', 'Ab7'])
+    for (const [markerText, anchor, title] of [
+      ['×2', first, 'GRUPOALTO'], ['×3', find('%'), 'GRUPOPERCENTUAL'],
+    ] as const) {
+      const heading = find(title)
+      expect.soft(heading.pageIndex, title).toBe(anchor.pageIndex)
+      expect.soft(anchor.y! - heading.y!, title).toBeGreaterThan(0)
+      expect.soft(anchor.y! - heading.y!, title).toBeLessThan(75)
+      const markers = runs.filter(run => run.text === markerText)
+      expect.soft(markers, markerText).toHaveLength(1)
+      for (const marker of markers) {
+        expect.soft(marker.pageIndex, markerText).toBe(anchor.pageIndex)
+        expect.soft(Math.abs(anchor.y! - marker.y!), markerText).toBeLessThanOrEqual(1)
+        expect.soft(anchor.x! - marker.x!, markerText).toBeGreaterThan(0)
+        expect.soft(anchor.x! - marker.x!, markerText).toBeLessThan(50)
+      }
+    }
+  })
+}

@@ -1,13 +1,14 @@
 .print-map {
+  --print-ink: #202722;
   color-scheme: light;
   background: white;
-  color: #202722;
+  color: var(--print-ink);
   overflow-wrap: anywhere;
   line-height: 1.35;
 }
 
 .print-map[data-color-mode='monochrome'] {
-  color: black;
+  --print-ink: black;
 }
 
 .print-song-header {
@@ -82,6 +83,18 @@
   font-size: var(--print-chord-font);
   font-weight: 600;
   white-space: pre-wrap;
+}
+
+.print-line-start {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.print-line-repeat {
+  display: inline-block;
+  margin-inline-end: .35em;
+  color: var(--print-ink);
+  font-weight: 400;
 }
 
 .print-duration, .print-annotation {

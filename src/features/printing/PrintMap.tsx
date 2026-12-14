@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactElement } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import type { Project } from '../../application/document/project'
 import { formatDuration } from '../../domain/music/duration'
-import { measureLines, type Measure } from '../../domain/music/song'
+import type { Measure } from '../../domain/music/song'
 import type { ChordAppearance } from '../../domain/presentation/presentation'
+import { projectPrintLines } from './print-lines'
 import './print.css'
 
 const paperDimensions = {
@@ -11,6 +12,7 @@ const paperDimensions = {
 }
 
 const pageMargins = { normal: '15mm', narrow: '8mm' }
+const graphemes = new Intl.Segmenter()
 
 function appearanceStyle(appearance: ChordAppearance | undefined, monochrome: boolean): CSSProperties {
   const colorHighlight = monochrome && appearance?.color && !appearance.underline
@@ -21,26 +23,66 @@ function appearanceStyle(appearance: ChordAppearance | undefined, monochrome: bo
   }
 }
 
-function PrintMeasure({ measure, index, project }: { measure: Measure; index: number; project: Project }): ReactElement {
-  const { colorMode, showDurations } = project.printSettings
+function PrintLineStart({ repeatCount, children }: { repeatCount: number; children: ReactNode }): ReactElement {
   return (
-    <div className="print-measure" role="group" aria-label={`Compasso ${index + 1}`}>
-      {measure.events.map(event => event.kind === 'repeat' ? (
-        <span className="print-chord-symbol" key={event.id} role="img" aria-label="Repetição do compasso anterior">%</span>
-      ) : (
-        <div className="print-chord" key={event.id}>
-          <span className="print-chord-symbol" style={appearanceStyle(project.presentation.chords[event.id], colorMode === 'monochrome')}>
-            {event.symbol}
-          </span>
-          {showDurations && event.duration && <span className="print-duration">{formatDuration(event.duration)} u</span>}
-          {event.annotation && <p className="print-annotation">{event.annotation}</p>}
-        </div>
-      ))}
+    <span className="print-line-start">
+      <span className="print-line-repeat" aria-hidden="true">{`×${repeatCount}`}</span>
+      {children}
+    </span>
+  )
+}
+
+function printChordText(symbol: string, repeatCount: number | undefined): ReactNode {
+  if (repeatCount === undefined) return symbol
+
+  const visibleText = symbol.trimStart()
+  const first = graphemes.segment(visibleText).containing(0)?.segment
+
+  return (
+    <>
+      {symbol.slice(0, symbol.length - visibleText.length)}
+      <PrintLineStart repeatCount={repeatCount}><span>{first}</span></PrintLineStart>
+      {visibleText.slice(first?.length ?? 0)}
+    </>
+  )
+}
+
+function PrintMeasure({ measure, number, project, lineRepeat }: {
+  measure: Measure
+  number: number
+  project: Project
+  lineRepeat?: { repeatCount: number; lastMeasureNumber: number }
+}): ReactElement {
+  const { colorMode, showDurations } = project.printSettings
+  const description = lineRepeat && `${lineRepeat.repeatCount} execuções no total, compassos ${number} a ${lineRepeat.lastMeasureNumber}`
+
+  return (
+    <div className="print-measure" role="group" aria-label={`Compasso ${number}`} aria-description={description}>
+      {measure.events.map((event, eventIndex) => {
+        const repeatCount = eventIndex === 0 ? lineRepeat?.repeatCount : undefined
+        if (event.kind === 'repeat') {
+          const symbol = <span role="img" aria-label="Repetição do compasso anterior">%</span>
+          return (
+            <span className="print-chord-symbol" key={event.id}>
+              {repeatCount === undefined ? symbol : <PrintLineStart repeatCount={repeatCount}>{symbol}</PrintLineStart>}
+            </span>
+          )
+        }
+        return (
+          <div className="print-chord" key={event.id}>
+            <span className="print-chord-symbol" style={appearanceStyle(project.presentation.chords[event.id], colorMode === 'monochrome')}>
+              {printChordText(event.symbol, repeatCount)}
+            </span>
+            {showDurations && event.duration && <span className="print-duration">{formatDuration(event.duration)} u</span>}
+            {event.annotation && <p className="print-annotation">{event.annotation}</p>}
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-export function PrintMap({ project }: { project: Project }): ReactElement {
+export function PrintMap({ project, showAllLines = false }: { project: Project; showAllLines?: boolean }): ReactElement {
   const idPrefix = useId()
   const mapRef = useRef<HTMLElement>(null)
   const { song, presentation, printSettings } = project
@@ -86,9 +128,8 @@ export function PrintMap({ project }: { project: Project }): ReactElement {
           <h2>{song.title.trim() === '' ? 'Sem título' : song.title}</h2>
           <p>{[song.artist, song.key && `Tom ${song.key}`, `${song.timeSignature.numerator}/${song.timeSignature.denominator}`].filter(Boolean).join(' · ')}</p>
         </header>
-        {song.sections.map((section, index) => {
+        {projectPrintLines(project, { showAllLines }).map(({ section, groups }, index) => {
           const headingId = `${idPrefix}-${index}`
-          const lines = measureLines(section.measures)
           const sectionTitle = section.name.trim() === '' ? 'Seção sem nome' : section.name
           const heading = (
             <header className="print-section-start">
@@ -98,17 +139,22 @@ export function PrintMap({ project }: { project: Project }): ReactElement {
               {section.annotation && <p className="print-annotation">{section.annotation}</p>}
             </header>
           )
-          let measureCounter = 0
           return (
             <section className="print-section" key={section.id} aria-labelledby={headingId}>
-              {lines.length === 0 ? heading : (
-                lines.map((line, lineIndex) => {
+              {groups.length === 0 ? heading : (
+                groups.map((group, lineIndex) => {
                   const isFirstLine = lineIndex === 0
                   return (
-                    <div className={isFirstLine ? 'print-line print-line-with-heading' : 'print-line'} key={line[0].id}>
+                    <div className={isFirstLine ? 'print-line print-line-with-heading' : 'print-line'} key={group.measures[0].id}>
                       {isFirstLine && heading}
-                      {line.map(measure => (
-                        <PrintMeasure key={measure.id} measure={measure} index={measureCounter++} project={project} />
+                      {group.measures.map((measure, measureIndex) => (
+                        <PrintMeasure
+                          key={measure.id}
+                          measure={measure}
+                          number={group.firstMeasureNumber + measureIndex}
+                          project={project}
+                          lineRepeat={measureIndex === 0 && group.repeatCount > 1 ? group : undefined}
+                        />
                       ))}
                     </div>
                   )
