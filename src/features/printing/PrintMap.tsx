@@ -13,6 +13,7 @@ const paperDimensions = {
 
 const pageMargins = { normal: '15mm', narrow: '8mm' }
 const graphemes = new Intl.Segmenter()
+const glyphLikeCodePoint = /[^\p{Default_Ignorable_Code_Point}\p{White_Space}\p{Control}\p{Format}]/u
 
 function appearanceStyle(appearance: ChordAppearance | undefined, monochrome: boolean): CSSProperties {
   const colorHighlight = monochrome && appearance?.color && !appearance.underline
@@ -35,14 +36,22 @@ function PrintLineStart({ repeatCount, children }: { repeatCount: number; childr
 function printChordText(symbol: string, repeatCount: number | undefined): ReactNode {
   if (repeatCount === undefined) return symbol
 
-  const visibleText = symbol.trimStart()
-  const first = graphemes.segment(visibleText).containing(0)?.segment
+  for (const { segment, index } of graphemes.segment(symbol)) {
+    if (!glyphLikeCodePoint.test(segment)) continue
+
+    return (
+      <>
+        {symbol.slice(0, index)}
+        <PrintLineStart repeatCount={repeatCount}><span>{segment}</span></PrintLineStart>
+        {symbol.slice(index + segment.length)}
+      </>
+    )
+  }
 
   return (
     <>
-      {symbol.slice(0, symbol.length - visibleText.length)}
-      <PrintLineStart repeatCount={repeatCount}><span>{first}</span></PrintLineStart>
-      {visibleText.slice(first?.length ?? 0)}
+      {symbol}
+      <PrintLineStart repeatCount={repeatCount}><span /></PrintLineStart>
     </>
   )
 }

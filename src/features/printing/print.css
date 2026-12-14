@@ -78,6 +78,10 @@
   padding-inline-end: 3mm;
 }
 
+.print-chord:has(> .print-chord-symbol > .print-line-start) {
+  max-inline-size: 100%;
+}
+
 .print-chord-symbol {
   display: block;
   font-size: var(--print-chord-font);

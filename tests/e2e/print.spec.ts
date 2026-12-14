@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Project } from '../../src/application/document/project'
 import type { Measure } from '../../src/domain/music/song'
 import { extractPdfPagesText, extractPdfTextRuns } from './pdf-text'
@@ -389,6 +389,34 @@ function repeatMeasure(id: string, lineBreakBefore?: true): Measure {
   return { id, events: [{ id, kind: 'repeat' }], lineBreakBefore }
 }
 
+function textBounds(scope: Locator, text: string) {
+  return scope.evaluate((element, text) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const offset = node.textContent!.indexOf(text)
+      if (offset === -1) continue
+      const range = document.createRange()
+      range.setStart(node, offset)
+      range.setEnd(node, offset + text.length)
+      const { left, right, top, bottom, width, height } = range.getBoundingClientRect()
+      return { left, right, top, bottom, width, height }
+    }
+    throw new Error(`Texto ausente na prévia: ${JSON.stringify(text)}`)
+  }, text)
+}
+
+function pdfRunsWithPages(pdf: Buffer) {
+  return extractPdfTextRuns(pdf).flatMap((runs, pageIndex) => runs.map(run => ({ ...run, pageIndex })))
+}
+
+function positionedPdfRun(runs: ReturnType<typeof pdfRunsWithPages>, label: string) {
+  const matches = runs.filter(run => run.text === label)
+  expect(matches, label).toHaveLength(1)
+  const { x, y, pageIndex } = matches[0]!
+  if (x === undefined || y === undefined) throw new Error(`Texto sem coordenadas no PDF: ${label}`)
+  return { x, y, pageIndex }
+}
+
 test('compacta a prévia com contagens selecionáveis, nomes acessíveis e números originais', async ({ page }) => {
   await openProject(page, {
     ...project,
@@ -444,14 +472,142 @@ test('compacta a prévia com contagens selecionáveis, nomes acessíveis e núme
   }
 })
 
+const unicodeAnchorFixtures = [
+  { id: 'invisible', name: 'Prefixo invisível', symbol: '\u200B\nD', repeatCount: 2 },
+  { id: 'circle', name: 'Círculo combinante', symbol: ' \u20DDC', repeatCount: 3 },
+]
+
+async function openUnicodeAnchorPreview(page: Page) {
+  await openProject(page, {
+    ...project,
+    presentation: { chords: {}, sections: {} },
+    song: { ...project.song, sections: unicodeAnchorFixtures.map(({ id, name, symbol, repeatCount }) => ({
+      id, name, measures: Array.from({ length: repeatCount }, (_, index) =>
+        chordMeasure(`${id}-${index}`, symbol, index > 0 ? true : undefined)),
+    })) },
+  })
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+  return page.getByRole('article', { name: 'Mapa para impressão' })
+}
+
+test('preserva as cifras com prefixo invisível e grafema combinado ao expandir', async ({ page }) => {
+  const paper = await openUnicodeAnchorPreview(page)
+  await page.getByRole('checkbox', { name: 'Mostrar todas as linhas' }).check()
+  for (const { name, symbol, repeatCount } of unicodeAnchorFixtures) {
+    const measures = paper.getByRole('region', { name }).getByRole('group', { name: /^Compasso \d+$/ })
+    expect(await measures.allTextContents()).toEqual(Array(repeatCount).fill(symbol))
+  }
+})
+
+test('ancora ×N após prefixo invisível e preserva o grafema inicial da cifra', async ({ page, browserName }, testInfo) => {
+  const paper = await openUnicodeAnchorPreview(page)
+  const invisible = paper.getByRole('region', { name: 'Prefixo invisível' }).getByRole('group', { name: 'Compasso 1' })
+  for (const { name, symbol, repeatCount } of unicodeAnchorFixtures) {
+    const section = paper.getByRole('region', { name })
+    const measures = section.getByRole('group', { name: /^Compasso \d+$/ })
+    const marker = `×${repeatCount}`
+    await expect(measures).toHaveCount(1)
+    await expect(measures.getByText(marker, { exact: true })).toHaveCount(1)
+    const rendered = (await measures.textContent())!
+    expect.soft(rendered.replace(marker, ''), name).toBe(symbol)
+    const graphemeStarts = [...new Intl.Segmenter().segment(symbol)].map(({ index }) => index)
+    expect.soft(graphemeStarts, `${name}: ×N antes de um grafema inteiro`).toContain(rendered.indexOf(marker))
+  }
+
+  const marker = await textBounds(invisible, '×2')
+  const chord = await textBounds(invisible, 'D')
+  expect.soft(marker.bottom, '×2 e D na mesma fileira da prévia').toBeGreaterThan(chord.top)
+  expect.soft(chord.bottom, 'D e ×2 na mesma fileira da prévia').toBeGreaterThan(marker.top)
+  expect.soft(chord.left - marker.right, '×2 à esquerda de D na prévia').toBeGreaterThanOrEqual(-1)
+  expect.soft(chord.left - marker.right, '×2 junto de D na prévia').toBeLessThan(20)
+
+  if (browserName === 'chromium') {
+    const pdf = await page.pdf({
+      path: testInfo.outputPath('grupo-prefixo-invisivel.pdf'), preferCSSPageSize: true, printBackground: true,
+    })
+    const runs = pdfRunsWithPages(pdf)
+    const printedMarker = positionedPdfRun(runs, '×2')
+    const printedChord = positionedPdfRun(runs, 'D')
+    expect.soft(printedMarker.pageIndex, '×2 e D na mesma página').toBe(printedChord.pageIndex)
+    expect.soft(Math.abs(printedMarker.y - printedChord.y), '×2 e D na mesma linha de base do PDF').toBeLessThanOrEqual(1)
+    expect.soft(printedChord.x - printedMarker.x, '×2 à esquerda de D no PDF').toBeGreaterThan(0)
+    expect.soft(printedChord.x - printedMarker.x, '×2 junto de D no PDF').toBeLessThan(50)
+  }
+})
+
+for (const { orientation, repeatCount } of [
+  { orientation: 'portrait', repeatCount: 4 },
+  { orientation: 'landscape', repeatCount: 4 },
+  { orientation: 'portrait', repeatCount: 12 },
+] as const) {
+  test(`mantém acordes adjacentes sem sobreposição a 72 pt ${orientation}/×${repeatCount}`, async ({ page, browserName }, testInfo) => {
+    await openProject(page, {
+      ...project,
+      presentation: { chords: {}, sections: {} },
+      song: { ...project.song, sections: [{
+        id: 'large', name: 'Intro', measures: Array.from({ length: repeatCount }, (_, index) => ({
+          id: `large-${index}`,
+          lineBreakBefore: index > 0 ? true : undefined,
+          events: ['D', 'A'].map(symbol => ({ id: `${symbol}-${index}`, kind: 'chord', symbol })),
+        })),
+      }] },
+      printSettings: { ...project.printSettings, orientation, chordFontPt: 72 },
+    })
+    await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+    const paper = page.getByRole('article', { name: 'Mapa para impressão' })
+    const measure = paper.getByRole('group', { name: /^Compasso \d+$/ })
+    const markerText = `×${repeatCount}`
+    await expect(measure).toHaveCount(1)
+    await expect(measure.getByText(markerText, { exact: true })).toHaveCount(1)
+    await expect(measure.getByText('A', { exact: true })).toHaveCSS('font-size', '96px')
+    const marker = await textBounds(measure, markerText)
+    const d = await textBounds(measure, 'D')
+    const a = await textBounds(measure, 'A')
+    expect.soft(marker.bottom, '×N e D na mesma fileira da prévia').toBeGreaterThan(d.top)
+    expect.soft(d.bottom, 'D e ×N na mesma fileira da prévia').toBeGreaterThan(marker.top)
+    expect.soft(d.left, 'D após ×N na prévia').toBeGreaterThanOrEqual(marker.right - 1)
+    if (a.top < d.bottom - 1) {
+      expect.soft(a.top, 'A na mesma fileira de D na prévia').toBeCloseTo(d.top, 0)
+      expect.soft(a.left - d.right, 'espaço horizontal entre D e A na prévia').toBeGreaterThanOrEqual(-1)
+    }
+
+    if (browserName === 'chromium') {
+      await page.emulateMedia({ media: 'print' })
+      await expect(paper).toBeVisible()
+      const printD = await textBounds(measure, 'D')
+      const pdf = await page.pdf({
+        path: testInfo.outputPath(`acordes-72pt-${orientation}-x${repeatCount}.pdf`),
+        preferCSSPageSize: true, printBackground: true,
+      })
+      const runs = pdfRunsWithPages(pdf)
+      const printedMarker = positionedPdfRun(runs, markerText)
+      const printedD = positionedPdfRun(runs, 'D')
+      const printedA = positionedPdfRun(runs, 'A')
+      expect.soft(printedMarker.pageIndex, '×N e D na mesma página').toBe(printedD.pageIndex)
+      expect.soft(Math.abs(printedMarker.y - printedD.y), '×N e D na mesma linha de base do PDF').toBeLessThanOrEqual(1)
+      expect.soft(printedD.x, 'D após ×N no PDF').toBeGreaterThan(printedMarker.x)
+      expect.soft(printedA.pageIndex, 'A na página de D ou na seguinte').toBeGreaterThanOrEqual(printedD.pageIndex)
+      expect.soft(printedA.pageIndex, 'A na página de D ou na seguinte').toBeLessThanOrEqual(printedD.pageIndex + 1)
+      if (printedA.pageIndex === printedD.pageIndex) {
+        if (Math.abs(printedA.y - printedD.y) <= 1) {
+          // Skia's text matrices and the print-media text range both use CSS px.
+          expect.soft(printedA.x - printedD.x - printD.width, 'espaço horizontal entre D e A no PDF').toBeGreaterThanOrEqual(-1)
+        } else {
+          expect.soft(printedA.y - printedD.y, 'A na fileira seguinte sem sobrepor D no PDF').toBeGreaterThanOrEqual(printD.height - 1)
+        }
+      }
+    }
+  })
+}
+
 const pdfLayouts = [
-  { orientation: 'portrait', margins: 'normal', fillerLines: 47, pageHeight: 1009 },
-  { orientation: 'portrait', margins: 'narrow', fillerLines: 50, pageHeight: 1062 },
-  { orientation: 'landscape', margins: 'normal', fillerLines: 29, pageHeight: 680 },
-  { orientation: 'landscape', margins: 'narrow', fillerLines: 32, pageHeight: 733 },
+  { orientation: 'portrait', margins: 'normal', fillerLines: 40, startFits: true },
+  { orientation: 'portrait', margins: 'narrow', fillerLines: 46, startFits: false },
+  { orientation: 'landscape', margins: 'normal', fillerLines: 24, startFits: false },
+  { orientation: 'landscape', margins: 'narrow', fillerLines: 24, startFits: true },
 ] as const
 
-for (const { orientation, margins, fillerLines, pageHeight } of pdfLayouts) {
+for (const { orientation, margins, fillerLines, startFits } of pdfLayouts) {
   test(`mantém o início do grupo junto de ×N no PDF ${orientation}/${margins}`, async ({ page, browserName }, testInfo) => {
     test.skip(browserName !== 'chromium', 'A exportação PDF do Playwright é exclusiva do Chromium.')
     const chordLines = Array.from({ length: 92 }, (_, index) => `CIFRA${String(index).padStart(3, '0')}`)
@@ -482,20 +638,36 @@ for (const { orientation, margins, fillerLines, pageHeight } of pdfLayouts) {
     const pdf = await page.pdf({
       path: testInfo.outputPath(`grupos-${orientation}-${margins}.pdf`), preferCSSPageSize: true, printBackground: true,
     })
-    const runs = extractPdfTextRuns(pdf).flatMap((pageRuns, pageIndex) => pageRuns.map(run => ({ ...run, pageIndex })))
-    const find = (label: string) => {
-      const matches = runs.filter(run => run.text === label)
-      expect.soft(matches, label).toHaveLength(1)
-      return matches[0]!
-    }
+    const runs = pdfRunsWithPages(pdf)
+    const find = (label: string) => positionedPdfRun(runs, label)
     const first = find('B')
-    const baseEnd = find('FIMBASE')
-    expect(baseEnd.pageIndex).toBe(0)
-    expect(pageHeight - baseEnd.y!).toBeGreaterThan(0)
-    expect(pageHeight - baseEnd.y!).toBeLessThan(135)
-    expect(find('CIFRA091').pageIndex).toBeGreaterThan(first.pageIndex)
-    expect(find('NOTA105').pageIndex).toBeGreaterThan(find('NOTA000').pageIndex)
-    expect(find('G31').y! > find('G00').y! || find('G31').pageIndex > find('G00').pageIndex).toBe(true)
+    const baseAnnotationEnd = find('FIMBASE')
+    const previousMeasure = find('F7')
+    const baseHeading = find('BASE')
+    const marginMm = margins === 'normal' ? 15 : 8
+    const paperHeightMm = orientation === 'portrait' ? 297 : 210
+    const printableHeight = (paperHeightMm - 2 * marginMm) * 96 / 25.4
+    // Skia reports cumulative y. On page one, y is already relative to the printable area.
+    const previousMeasureRoom = printableHeight - previousMeasure.y
+    expect.soft(baseAnnotationEnd.pageIndex, 'validade da anotação de base').toBe(0)
+    expect.soft(previousMeasure.pageIndex, 'validade do compasso F7 na primeira página').toBe(0)
+    expect.soft(previousMeasure.y, 'F7 após a anotação de base').toBeGreaterThan(baseAnnotationEnd.y)
+    expect.soft(previousMeasure.x - baseHeading.x, 'F7 recuado na primeira coluna').toBeGreaterThan(0)
+    expect.soft(previousMeasure.x - baseHeading.x, 'F7 na primeira coluna').toBeLessThan(25)
+    expect.soft(previousMeasureRoom, 'espaço restante após F7').toBeGreaterThan(startFits ? 108 : 50)
+    expect.soft(previousMeasureRoom, 'espaço restante após F7').toBeLessThan(startFits ? 145 : 86)
+    expect.soft(first.pageIndex, 'página inicial do grupo alto após F7').toBe(previousMeasure.pageIndex + (startFits ? 0 : 1))
+    expect.soft(first.y, 'início de GRUPOALTO após F7').toBeGreaterThan(previousMeasure.y)
+    if (startFits) {
+      expect.soft(printableHeight - first.y, 'B dentro do trecho final da primeira página').toBeGreaterThan(0)
+      expect.soft(printableHeight - first.y, 'B perto do limite da primeira página').toBeLessThan(65)
+    } else {
+      expect.soft(first.y - printableHeight, 'B no começo da próxima página').toBeGreaterThan(0)
+      expect.soft(first.y - printableHeight, 'B no começo da próxima página').toBeLessThan(100)
+    }
+    expect.soft(find('CIFRA091').pageIndex).toBeGreaterThan(first.pageIndex)
+    expect.soft(find('NOTA105').pageIndex).toBeGreaterThan(find('NOTA000').pageIndex)
+    expect.soft(find('G31').y > find('G00').y || find('G31').pageIndex > find('G00').pageIndex).toBe(true)
     expect.soft(runs.map(run => run.text).filter(label => /^(?:B|CIFRA\d{3}|NOTA\d{3}|Eb7|G\d{2}|%|Ab7)$/.test(label)))
       .toEqual(['B', ...chordLines, ...noteLines, 'Eb7', ...rowChords, '%', 'Ab7'])
     for (const [markerText, anchor, title] of [
@@ -503,15 +675,15 @@ for (const { orientation, margins, fillerLines, pageHeight } of pdfLayouts) {
     ] as const) {
       const heading = find(title)
       expect.soft(heading.pageIndex, title).toBe(anchor.pageIndex)
-      expect.soft(anchor.y! - heading.y!, title).toBeGreaterThan(0)
-      expect.soft(anchor.y! - heading.y!, title).toBeLessThan(75)
+      expect.soft(anchor.y - heading.y, title).toBeGreaterThan(0)
+      expect.soft(anchor.y - heading.y, title).toBeLessThan(75)
       const markers = runs.filter(run => run.text === markerText)
       expect.soft(markers, markerText).toHaveLength(1)
       for (const marker of markers) {
         expect.soft(marker.pageIndex, markerText).toBe(anchor.pageIndex)
-        expect.soft(Math.abs(anchor.y! - marker.y!), markerText).toBeLessThanOrEqual(1)
-        expect.soft(anchor.x! - marker.x!, markerText).toBeGreaterThan(0)
-        expect.soft(anchor.x! - marker.x!, markerText).toBeLessThan(50)
+        expect.soft(Math.abs(anchor.y - marker.y!), markerText).toBeLessThanOrEqual(1)
+        expect.soft(anchor.x - marker.x!, markerText).toBeGreaterThan(0)
+        expect.soft(anchor.x - marker.x!, markerText).toBeLessThan(50)
       }
     }
   })
