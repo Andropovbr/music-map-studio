@@ -516,3 +516,99 @@ for (const { orientation, margins, fillerLines, pageHeight } of pdfLayouts) {
     }
   })
 }
+
+const repeatedLine = ['D', 'A/E', 'G', '%']
+const expandedMeasures = [...Array.from({ length: 4 }, () => repeatedLine).flat(), 'Em']
+const compactMeasures = ['×4D', 'A/E', 'G', '%', 'Em']
+const repeatedLinesProject: Project = {
+  ...project,
+  presentation: { chords: {}, sections: {} },
+  song: { ...project.song, sections: [{
+    id: 'verse', name: 'Verso', measures: [
+      ...Array.from({ length: 4 }, (_, index) => [
+        chordMeasure(`d-${index}`, 'D', index > 0 ? true : undefined),
+        chordMeasure(`a-${index}`, 'A/E'),
+        chordMeasure(`g-${index}`, 'G'),
+        repeatMeasure(`repeat-${index}`),
+      ]).flat(),
+      chordMeasure('ending', 'Em', true),
+    ],
+  }] },
+}
+
+test('alterna por teclado e mantém o modo na prévia e nos dois caminhos de impressão', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.print = () => {
+      const measures = document.querySelectorAll('[aria-label="Mapa para impressão"] [role="group"]')
+      document.body.dataset.printedMeasures = Array.from(measures, measure => measure.textContent).join('|')
+    }
+  })
+  await openProject(page, repeatedLinesProject)
+  const preview = page.getByRole('button', { name: 'Prévia de impressão' })
+  const paper = page.getByRole('article', { name: 'Mapa para impressão' })
+  const measures = paper.getByRole('group', { name: /^Compasso \d+$/ })
+  const marker = paper.getByText(/^×\d+$/)
+  const showAll = page.getByRole('checkbox', { name: 'Mostrar todas as linhas', exact: true })
+  const print = page.getByRole('button', { name: 'Imprimir', exact: true })
+  const body = page.locator('body')
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(paper).toBeVisible()
+  await expect(measures).toHaveText(compactMeasures)
+  await page.emulateMedia({ media: 'screen' })
+  await preview.click()
+  await expect(showAll).toBeChecked({ checked: false })
+  await expect(showAll).toHaveJSProperty('type', 'checkbox')
+  await expect(showAll).toHaveJSProperty('tabIndex', 0)
+  await expect(measures).toHaveText(compactMeasures)
+  await print.click()
+  await expect(body).toHaveAttribute('data-printed-measures', compactMeasures.join('|'))
+
+  await showAll.focus()
+  await page.keyboard.press('Space')
+  await expect(showAll).toBeFocused()
+  await expect(page.getByRole('checkbox', { name: 'Mostrar todas as linhas', checked: true })).toBeVisible()
+  await expect(measures).toHaveText(expandedMeasures)
+  expect(await measures.evaluateAll(items => items.map(item => item.getAttribute('aria-label'))))
+    .toEqual(expandedMeasures.map((_, index) => `Compasso ${index + 1}`))
+  await expect(marker).toHaveCount(0)
+  await print.click()
+  await expect(body).toHaveAttribute('data-printed-measures', expandedMeasures.join('|'))
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(paper).toBeVisible()
+  await expect(measures).toHaveText(expandedMeasures)
+  await expect(page.getByText('Mostrar todas as linhas', { exact: true })).toBeHidden()
+  await expect(page.getByText('Imprimir', { exact: true })).toBeHidden()
+
+  await page.emulateMedia({ media: 'screen' })
+  await page.getByRole('button', { name: 'Voltar ao editor' }).click()
+  await expect(paper).toBeHidden()
+  await page.emulateMedia({ media: 'print' })
+  await expect(paper).toBeVisible()
+  await expect(measures).toHaveText(expandedMeasures)
+  await expect(marker).toHaveCount(0)
+})
+
+test('gera PDF compacto na prévia e expandido a partir do editor', async ({ page, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium', 'A exportação PDF do Playwright é exclusiva do Chromium.')
+  await openProject(page, repeatedLinesProject)
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click()
+
+  async function expectPdf(mode: 'compacto' | 'expandido', chords: readonly string[], markers: readonly string[]) {
+    const pdf = await page.pdf({
+      path: testInfo.outputPath(`mapa-${mode}.pdf`), preferCSSPageSize: true, printBackground: true,
+    })
+    const textRuns = extractPdfTextRuns(pdf).flat().map(run => run.text)
+    expect(textRuns.filter(text => /^(?:D|A\/E|G|%|Em)$/.test(text))).toEqual(chords)
+    expect(textRuns.filter(text => /^×\d+$/.test(text))).toEqual(markers)
+    expect(textRuns.join('')).not.toContain('Mostrar todas as linhas')
+  }
+
+  await expectPdf('compacto', [...repeatedLine, 'Em'], ['×4'])
+  const showAll = page.getByRole('checkbox', { name: 'Mostrar todas as linhas', exact: true })
+  await expect(showAll).toBeVisible()
+  await showAll.check()
+  await page.getByRole('button', { name: 'Voltar ao editor' }).click()
+  await expectPdf('expandido', expandedMeasures, [])
+})

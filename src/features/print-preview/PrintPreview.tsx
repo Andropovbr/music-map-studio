@@ -6,6 +6,8 @@ import { PrintMap } from '../printing/PrintMap'
 export type PrintPreviewProps = {
   project: Project
   onSettingsChange: (settings: PrintSettings) => void
+  showAllLines: boolean
+  onShowAllLinesChange: (value: boolean) => void
 }
 
 function FontSize({ label, size, onChange }: { label: string; size: number; onChange: (size: number) => void }): ReactElement {
@@ -24,7 +26,7 @@ function FontSize({ label, size, onChange }: { label: string; size: number; onCh
   )
 }
 
-export function PrintPreview({ project, onSettingsChange }: PrintPreviewProps): ReactElement {
+export function PrintPreview({ project, onSettingsChange, showAllLines, onShowAllLinesChange }: PrintPreviewProps): ReactElement {
   const settings = project.printSettings
 
   function update<K extends keyof PrintSettings>(key: K, value: PrintSettings[K]) {
@@ -67,10 +69,15 @@ export function PrintPreview({ project, onSettingsChange }: PrintPreviewProps): 
             <input type="checkbox" checked={settings.showDurations} onChange={event => update('showDurations', event.target.checked)} />
             Mostrar durações
           </label>
+          <label className="print-durations-setting">
+            <input type="checkbox" autoComplete="off" checked={showAllLines}
+              onChange={event => onShowAllLinesChange(event.currentTarget.checked)} />
+            Mostrar todas as linhas
+          </label>
         </div>
       </section>
       <div className="print-sheet" role="region" aria-label="Folha A4" tabIndex={0}>
-        <PrintMap project={project} />
+        <PrintMap project={project} showAllLines={showAllLines} />
       </div>
     </>
   )

@@ -116,6 +116,7 @@ export function App(): ReactElement {
   const [reviewText, setReviewText] = useState('')
   const [selectedChordId, setSelectedChordId] = useState<string | null>(null)
   const [showPrintPreview, setShowPrintPreview] = useState(false)
+  const [showAllLines, setShowAllLines] = useState(false)
   const issueMessage = useRef<HTMLDivElement>(null)
   const importIssueMessage = useRef<HTMLDivElement>(null)
   const newProjectButton = useRef<HTMLButtonElement>(null)
@@ -254,6 +255,7 @@ export function App(): ReactElement {
     copyCountDialog.current?.close()
     setCopyDialog(null)
     setSessionUpdate(update)
+    setShowAllLines(false)
     setMetadata(metadataFields(song))
     setFormula(formulaFields(song))
     draftTrigger.current = null
@@ -862,7 +864,8 @@ export function App(): ReactElement {
           </nav>
           {storageFeedback}
         </>}
-        <PrintPreview project={current} onSettingsChange={savePrintSettings} />
+        <PrintPreview project={current} onSettingsChange={savePrintSettings}
+          showAllLines={showAllLines} onShowAllLinesChange={setShowAllLines} />
       </div>
     </>
   )
