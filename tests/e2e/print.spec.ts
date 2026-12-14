@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Project } from '../../src/application/document/project'
 import type { Measure } from '../../src/domain/music/song'
@@ -472,16 +473,17 @@ test('compacta a prévia com contagens selecionáveis, nomes acessíveis e núme
   }
 })
 
+const combiningCircleFixture = { id: 'circle', name: 'Círculo combinante', symbol: ' \u20DDC', repeatCount: 3 }
 const unicodeAnchorFixtures = [
   { id: 'invisible', name: 'Prefixo invisível', symbol: '\u200B\nD', repeatCount: 2 },
-  { id: 'circle', name: 'Círculo combinante', symbol: ' \u20DDC', repeatCount: 3 },
+  combiningCircleFixture,
 ]
 
-async function openUnicodeAnchorPreview(page: Page) {
+async function openUnicodeAnchorPreview(page: Page, fixtures = unicodeAnchorFixtures) {
   await openProject(page, {
     ...project,
     presentation: { chords: {}, sections: {} },
-    song: { ...project.song, sections: unicodeAnchorFixtures.map(({ id, name, symbol, repeatCount }) => ({
+    song: { ...project.song, sections: fixtures.map(({ id, name, symbol, repeatCount }) => ({
       id, name, measures: Array.from({ length: repeatCount }, (_, index) =>
         chordMeasure(`${id}-${index}`, symbol, index > 0 ? true : undefined)),
     })) },
@@ -532,6 +534,148 @@ test('ancora ×N após prefixo invisível e preserva o grafema inicial da cifra'
     expect.soft(Math.abs(printedMarker.y - printedChord.y), '×2 e D na mesma linha de base do PDF').toBeLessThanOrEqual(1)
     expect.soft(printedChord.x - printedMarker.x, '×2 à esquerda de D no PDF').toBeGreaterThan(0)
     expect.soft(printedChord.x - printedMarker.x, '×2 junto de D no PDF').toBeLessThan(50)
+  }
+})
+
+const brailleBlankFixture = { id: 'braille', name: 'Prefixo braille', symbol: '\u2800\nD', repeatCount: 2 }
+
+test('preserva U+2800, LF e D ao expandir as duas linhas', async ({ page }) => {
+  const paper = await openUnicodeAnchorPreview(page, [brailleBlankFixture])
+  await page.getByRole('checkbox', { name: 'Mostrar todas as linhas' }).check()
+  const measures = paper.getByRole('group', { name: /^Compasso \d+$/ })
+  expect(await measures.allTextContents()).toEqual(['\u2800\nD', '\u2800\nD'])
+})
+
+test('mantém ×2 junto de D após U+2800 e LF na prévia e no PDF', async ({ page, browserName }, testInfo) => {
+  const paper = await openUnicodeAnchorPreview(page, [brailleBlankFixture])
+  const measure = paper.getByRole('group', { name: /^Compasso \d+$/ })
+  await expect(measure).toHaveCount(1)
+  await expect(measure.getByText('×2', { exact: true })).toHaveCount(1)
+  expect.soft(await measure.textContent(), 'U+2800 e LF inteiros antes do marcador e de D').toBe('\u2800\n×2D')
+
+  const marker = await textBounds(measure, '×2')
+  const chord = await textBounds(measure, 'D')
+  expect.soft(marker.bottom, '×2 e D na mesma fileira da prévia').toBeGreaterThan(chord.top)
+  expect.soft(chord.bottom, 'D e ×2 na mesma fileira da prévia').toBeGreaterThan(marker.top)
+  expect.soft(chord.left - marker.right, 'D à direita de ×2 na prévia').toBeGreaterThanOrEqual(-1)
+  expect.soft(chord.left - marker.right, 'D junto de ×2 na prévia').toBeLessThan(20)
+
+  if (browserName === 'chromium') {
+    const pdf = await page.pdf({
+      path: testInfo.outputPath('grupo-prefixo-braille.pdf'), preferCSSPageSize: true, printBackground: true,
+    })
+    const runs = pdfRunsWithPages(pdf)
+    const printedBlank = positionedPdfRun(runs, '\u2800')
+    const printedMarker = positionedPdfRun(runs, '×2')
+    const printedChord = positionedPdfRun(runs, 'D')
+    expect.soft(printedBlank.pageIndex, 'U+2800 e D na mesma página').toBe(printedChord.pageIndex)
+    expect.soft(printedBlank.y, 'LF preservado entre U+2800 e D no PDF').toBeLessThan(printedChord.y)
+    expect.soft(printedMarker.pageIndex, '×2 e D na mesma página').toBe(printedChord.pageIndex)
+    expect.soft(Math.abs(printedMarker.y - printedChord.y), '×2 e D na mesma linha de base do PDF').toBeLessThanOrEqual(1)
+    expect.soft(printedChord.x - printedMarker.x, 'D à direita de ×2 no PDF').toBeGreaterThan(0)
+    expect.soft(printedChord.x - printedMarker.x, 'D junto de ×2 no PDF').toBeLessThan(50)
+  }
+})
+
+function readSkiaPdfStream(object: string) {
+  const stream = object.match(/\bstream\r?\n([\s\S]*?)\r?\nendstream\b/)
+  if (!stream) return ''
+  const data = stream[1]!
+  return /\/Filter\s*\/FlateDecode\b/.test(object.slice(0, stream.index))
+    ? inflateSync(Buffer.from(data, 'latin1')).toString('latin1')
+    : data
+}
+
+function readSkiaToUnicode(stream: string) {
+  const unicode = new Map<number, string>()
+  for (const [, entries] of stream.matchAll(/\bbeginbfchar\b([\s\S]*?)\bendbfchar\b/g)) {
+    for (const [, code, value] of entries!.matchAll(/<([\da-f]+)>\s*<([\da-f]+)>/gi)) {
+      unicode.set(Number.parseInt(code!, 16), value!.toUpperCase())
+    }
+  }
+  for (const [, entries] of stream.matchAll(/\bbeginbfrange\b([\s\S]*?)\bendbfrange\b/g)) {
+    for (const [, first, last, value] of entries!.matchAll(/<([\da-f]+)>\s*<([\da-f]+)>\s*<([\da-f]{4})>/gi)) {
+      const start = Number.parseInt(first!, 16)
+      const end = Number.parseInt(last!, 16)
+      const base = Number.parseInt(value!, 16)
+      for (let code = start; code <= end; code++) {
+        unicode.set(code, (base + code - start).toString(16).padStart(4, '0').toUpperCase())
+      }
+    }
+  }
+  return unicode
+}
+
+// Read the page's text-show operators with their selected fonts. ToUnicode and
+// ActualText describe text extraction separately from the glyph IDs Skia draws.
+function readSkiaCirclePdfGlyphs(pdf: Buffer) {
+  const objects = new Map(Array.from(pdf.toString('latin1').matchAll(/(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g),
+    ([, id, body]) => [id!, body!] as const))
+  const pages = [...objects.values()].filter(body => /\/Type\s*\/Page\b/.test(body))
+  expect(pages, 'página única da cifra com círculo combinante').toHaveLength(1)
+  const [page] = pages
+  const fontResources = page!.match(/\/Font\s*<<([\s\S]*?)>>/)?.[1] ?? ''
+  const fonts = new Map(Array.from(fontResources.matchAll(/\/(\S+)\s+(\d+)\s+0\s+R/g), ([, name, id]) => {
+    const font = objects.get(id!) ?? ''
+    const cmap = font.match(/\/ToUnicode\s+(\d+)\s+0\s+R/)?.[1]
+    const descendant = font.match(/\/DescendantFonts\s*\[\s*(\d+)\s+0\s+R/)?.[1]
+    return [name!, {
+      unicode: readSkiaToUnicode(readSkiaPdfStream(objects.get(cmap ?? '') ?? '')),
+      identityGlyphIds: /\/Encoding\s*\/Identity-H\b/.test(font)
+        && /\/CIDToGIDMap\s*\/Identity\b/.test(objects.get(descendant ?? '') ?? ''),
+    }] as const
+  }))
+  const contentRef = page!.match(/\/Contents\s+(\d+)\s+0\s+R/)?.[1]
+  const content = readSkiaPdfStream(objects.get(contentRef ?? '') ?? '')
+  const operators = /\/(?<font>\S+)\s+[\d.]+\s+Tf\b|\/ActualText\s*<(?<actual>[\da-f\s]+)>\s*>>\s*BDC\b|(?<end>\bEMC\b)|(?<text><[\da-f\s]+>)\s*Tj\b|(?<array>\[[^\]]*\])\s*TJ\b/gi
+  const glyphs: { id?: number; font: string; unicode?: string; inCircleCluster: boolean }[] = []
+  let fontName = ''
+  let inCircleCluster = false
+  for (const { groups } of content.matchAll(operators)) {
+    const { font, actual, end, text, array } = groups!
+    if (font) fontName = font
+    if (actual) inCircleCluster = actual.replace(/\s/g, '').toUpperCase() === 'FEFF002020DD'
+    if (end) inCircleCluster = false
+    const selectedFont = fonts.get(fontName)
+    for (const [, hex] of (text ?? array ?? '').matchAll(/<([\da-f\s]+)>/gi)) {
+      for (const code of hex!.replace(/\s/g, '').match(/[\da-f]{4}/gi) ?? []) {
+        const cid = Number.parseInt(code, 16)
+        glyphs.push({
+          id: selectedFont?.identityGlyphIds ? cid : undefined,
+          font: fontName,
+          unicode: selectedFont?.unicode.get(cid),
+          inCircleCluster,
+        })
+      }
+    }
+  }
+  return glyphs
+}
+
+test('desenha U+20DD com um glifo válido no PDF', async ({ page, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium', 'A exportação PDF do Playwright é exclusiva do Chromium.')
+  await openUnicodeAnchorPreview(page, [combiningCircleFixture])
+  const pdf = await page.pdf({
+    path: testInfo.outputPath('cifra-circulo-combinante.pdf'), preferCSSPageSize: true, printBackground: true,
+  })
+  const glyphs = readSkiaCirclePdfGlyphs(pdf)
+  const cluster = glyphs.filter(glyph => glyph.inCircleCluster)
+  expect(cluster.filter(glyph => !glyph.id), 'o grafema de espaço + U+20DD deve ser desenhado sem .notdef').toEqual([])
+
+  const mappedCircle = glyphs.filter(({ unicode }) => unicode === '20DD' || unicode === '002020DD')
+  const mappedInCluster = mappedCircle.filter(glyph => glyph.inCircleCluster)
+  if (mappedCircle.length > 0) {
+    const drawnCircle = mappedInCluster.length > 0 ? mappedInCluster : mappedCircle
+    expect(drawnCircle, 'uma única instrução de glifo desenha U+20DD').toHaveLength(1)
+    expect(drawnCircle[0]!.id, 'U+20DD usa um glifo diferente de .notdef').toBeGreaterThan(0)
+  } else {
+    // Without a mapping for the circle, require two distinct nonzero draws
+    // inside the exact ActualText cluster, in space-then-circle order.
+    expect(cluster, 'dois glifos desenhados para o grafema de espaço + U+20DD').toHaveLength(2)
+    const [space, circle] = cluster
+    expect([undefined, '0020'], 'mapeamento do glifo inicial').toContain(space!.unicode)
+    expect(circle!.unicode, 'mapeamento do segundo glifo quando disponível').toBeUndefined()
+    expect(circle).not.toMatchObject({ font: space!.font, id: space!.id })
   }
 })
 

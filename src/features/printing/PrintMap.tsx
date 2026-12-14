@@ -13,7 +13,8 @@ const paperDimensions = {
 
 const pageMargins = { normal: '15mm', narrow: '8mm' }
 const graphemes = new Intl.Segmenter()
-const glyphLikeCodePoint = /[^\p{Default_Ignorable_Code_Point}\p{White_Space}\p{Control}\p{Format}]/u
+// U+2800 has no raised dots and is semantically blank despite falling outside Unicode White_Space.
+const glyphLikeCodePoint = /[^\p{Default_Ignorable_Code_Point}\p{White_Space}\p{Control}\p{Format}\u2800]/u
 
 function appearanceStyle(appearance: ChordAppearance | undefined, monochrome: boolean): CSSProperties {
   const colorHighlight = monochrome && appearance?.color && !appearance.underline
@@ -42,7 +43,9 @@ function printChordText(symbol: string, repeatCount: number | undefined): ReactN
     return (
       <>
         {symbol.slice(0, index)}
-        <PrintLineStart repeatCount={repeatCount}><span>{segment}</span></PrintLineStart>
+        <PrintLineStart repeatCount={repeatCount}>
+          <span className={segment.includes('\u20DD') ? 'print-enclosing-circle' : undefined}>{segment}</span>
+        </PrintLineStart>
         {symbol.slice(index + segment.length)}
       </>
     )

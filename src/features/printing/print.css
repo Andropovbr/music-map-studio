@@ -94,6 +94,10 @@
   overflow-wrap: normal;
 }
 
+.print-line-start > .print-enclosing-circle {
+  font-family: system-ui, FreeSans, sans-serif;
+}
+
 .print-line-repeat {
   display: inline-block;
   margin-inline-end: .35em;
