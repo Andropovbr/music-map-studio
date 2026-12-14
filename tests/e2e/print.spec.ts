@@ -606,6 +606,26 @@ function readSkiaToUnicode(stream: string) {
   return unicode
 }
 
+// TrueType stores each glyph's outline bounds in its glyf header.
+function getTrueTypeGlyphBounds(font: Buffer, glyphId: number, fontSize: number, x: number) {
+  const tables = new Map<string, number>()
+  for (let index = 0; index < font.readUInt16BE(4); index++) {
+    const entry = 12 + index * 16
+    tables.set(font.toString('ascii', entry, entry + 4), font.readUInt32BE(entry + 8))
+  }
+  const head = tables.get('head')!
+  const loca = tables.get('loca')!
+  const glyphOffset = font.readInt16BE(head + 50) === 0
+    ? (id: number) => 2 * font.readUInt16BE(loca + 2 * id)
+    : (id: number) => font.readUInt32BE(loca + 4 * id)
+  const offset = glyphOffset(glyphId)
+  if (offset === glyphOffset(glyphId + 1)) return undefined
+
+  const glyph = tables.get('glyf')! + offset
+  const scale = fontSize / font.readUInt16BE(head + 18)
+  return { left: x + font.readInt16BE(glyph + 2) * scale, right: x + font.readInt16BE(glyph + 6) * scale }
+}
+
 // Read the page's text-show operators with their selected fonts. ToUnicode and
 // ActualText describe text extraction separately from the glyph IDs Skia draws.
 function readSkiaCirclePdfGlyphs(pdf: Buffer) {
@@ -618,22 +638,43 @@ function readSkiaCirclePdfGlyphs(pdf: Buffer) {
   const fonts = new Map(Array.from(fontResources.matchAll(/\/(\S+)\s+(\d+)\s+0\s+R/g), ([, name, id]) => {
     const font = objects.get(id!) ?? ''
     const cmap = font.match(/\/ToUnicode\s+(\d+)\s+0\s+R/)?.[1]
-    const descendant = font.match(/\/DescendantFonts\s*\[\s*(\d+)\s+0\s+R/)?.[1]
+    const descendantRef = font.match(/\/DescendantFonts\s*\[\s*(\d+)\s+0\s+R/)?.[1]
+    const descendant = objects.get(descendantRef ?? '') ?? ''
+    const descriptorRef = descendant.match(/\/FontDescriptor\s+(\d+)\s+0\s+R/)?.[1]
+    const fileRef = objects.get(descriptorRef ?? '')?.match(/\/FontFile2\s+(\d+)\s+0\s+R/)?.[1]
+    const embedded = readSkiaPdfStream(objects.get(fileRef ?? '') ?? '')
     return [name!, {
       unicode: readSkiaToUnicode(readSkiaPdfStream(objects.get(cmap ?? '') ?? '')),
       identityGlyphIds: /\/Encoding\s*\/Identity-H\b/.test(font)
-        && /\/CIDToGIDMap\s*\/Identity\b/.test(objects.get(descendant ?? '') ?? ''),
+        && /\/CIDToGIDMap\s*\/Identity\b/.test(descendant),
+      outlineFont: embedded ? Buffer.from(embedded, 'latin1') : undefined,
     }] as const
   }))
   const contentRef = page!.match(/\/Contents\s+(\d+)\s+0\s+R/)?.[1]
   const content = readSkiaPdfStream(objects.get(contentRef ?? '') ?? '')
-  const operators = /\/(?<font>\S+)\s+[\d.]+\s+Tf\b|\/ActualText\s*<(?<actual>[\da-f\s]+)>\s*>>\s*BDC\b|(?<end>\bEMC\b)|(?<text><[\da-f\s]+>)\s*Tj\b|(?<array>\[[^\]]*\])\s*TJ\b/gi
-  const glyphs: { id?: number; font: string; unicode?: string; inCircleCluster: boolean }[] = []
+  const operators = /\/(?<font>\S+)\s+(?<size>[\d.]+)\s+Tf\b|1 0 0 -1 (?<x>[-\d.]+) (?<y>[-\d.]+) Tm\b|(?<dx>[-\d.]+) (?<dy>[-\d.]+) Td\b|\/ActualText\s*<(?<actual>[\da-f\s]+)>\s*>>\s*BDC\b|(?<end>\bEMC\b)|(?<text><[\da-f\s]+>)\s*Tj\b|(?<array>\[[^\]]*\])\s*TJ\b/gi
+  const glyphs: { id?: number; font: string; unicode?: string; inCircleCluster: boolean
+    y: number; bounds?: { left: number; right: number }
+  }[] = []
   let fontName = ''
+  let fontSize = 0
+  let x = 0
+  let y = 0
   let inCircleCluster = false
   for (const { groups } of content.matchAll(operators)) {
-    const { font, actual, end, text, array } = groups!
-    if (font) fontName = font
+    const { font, size, dx, dy, actual, end, text, array } = groups!
+    if (font) {
+      fontName = font
+      fontSize = Number(size)
+    }
+    if (groups!.x !== undefined) {
+      x = Number(groups!.x)
+      y = Number(groups!.y)
+    }
+    if (dx !== undefined) {
+      x += Number(dx)
+      y -= Number(dy)
+    }
     if (actual) inCircleCluster = actual.replace(/\s/g, '').toUpperCase() === 'FEFF002020DD'
     if (end) inCircleCluster = false
     const selectedFont = fonts.get(fontName)
@@ -645,6 +686,11 @@ function readSkiaCirclePdfGlyphs(pdf: Buffer) {
           font: fontName,
           unicode: selectedFont?.unicode.get(cid),
           inCircleCluster,
+          y,
+          // Skia positions the fixture's individual glyphs with Tm and Td.
+          bounds: text?.length === 6 && selectedFont?.identityGlyphIds && selectedFont.outlineFont
+            ? getTrueTypeGlyphBounds(selectedFont.outlineFont, cid, fontSize, x)
+            : undefined,
         })
       }
     }
@@ -664,19 +710,33 @@ test('desenha U+20DD com um glifo válido no PDF', async ({ page, browserName },
 
   const mappedCircle = glyphs.filter(({ unicode }) => unicode === '20DD' || unicode === '002020DD')
   const mappedInCluster = mappedCircle.filter(glyph => glyph.inCircleCluster)
+  let circle
   if (mappedCircle.length > 0) {
     const drawnCircle = mappedInCluster.length > 0 ? mappedInCluster : mappedCircle
     expect(drawnCircle, 'uma única instrução de glifo desenha U+20DD').toHaveLength(1)
-    expect(drawnCircle[0]!.id, 'U+20DD usa um glifo diferente de .notdef').toBeGreaterThan(0)
+    circle = drawnCircle[0]!
+    expect(circle.id, 'U+20DD usa um glifo diferente de .notdef').toBeGreaterThan(0)
   } else {
     // Without a mapping for the circle, require two distinct nonzero draws
     // inside the exact ActualText cluster, in space-then-circle order.
     expect(cluster, 'dois glifos desenhados para o grafema de espaço + U+20DD').toHaveLength(2)
-    const [space, circle] = cluster
+    const [space] = cluster
+    circle = cluster[1]!
     expect([undefined, '0020'], 'mapeamento do glifo inicial').toContain(space!.unicode)
-    expect(circle!.unicode, 'mapeamento do segundo glifo quando disponível').toBeUndefined()
+    expect(circle.unicode, 'mapeamento do segundo glifo quando disponível').toBeUndefined()
     expect(circle).not.toMatchObject({ font: space!.font, id: space!.id })
   }
+
+  const [digit] = glyphs.filter(glyph => glyph.unicode === '0033' && glyph.y === circle.y)
+  const [chord] = glyphs.filter(glyph => glyph.unicode === '0043' && glyph.y === circle.y)
+  expect(digit?.bounds, 'contorno do 3 na linha do círculo').toBeDefined()
+  expect(circle.bounds, 'contorno do círculo').toBeDefined()
+  expect(chord?.bounds, 'contorno do C na linha do círculo').toBeDefined()
+  const markerGap = circle.bounds!.left - digit!.bounds!.right
+  const chordGap = chord!.bounds!.left - circle.bounds!.right
+  testInfo.annotations.push({ type: 'folga horizontal (px)', description: `3 → círculo: ${markerGap.toFixed(3)}; círculo → C: ${chordGap.toFixed(3)}` })
+  expect.soft(markerGap, 'folga horizontal entre 3 e o círculo').toBeGreaterThan(0)
+  expect.soft(chordGap, 'folga horizontal entre o círculo e C').toBeGreaterThan(0)
 })
 
 for (const { orientation, repeatCount } of [

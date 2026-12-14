@@ -96,6 +96,8 @@
 
 .print-line-start > .print-enclosing-circle {
   font-family: system-ui, FreeSans, sans-serif;
+  /* The combining circle extends beyond the grapheme advance on both sides. */
+  padding-inline: .5em;
 }
 
 .print-line-repeat {
