@@ -12,7 +12,7 @@ Execute `npm test` para rodar os testes unitários e `npm run check` para verifi
 
 ### Gerar o ZIP
 
-No repositório, execute `npm ci` e `npm run build`. Depois, execute `python scripts/package_release.py` para gerar `release/music-map-studio-v1.zip` com `dist/` e este README na raiz. Use `py -3` no Windows ou `python3` no Linux e no macOS, conforme o comando disponível para Python 3.
+No repositório, execute `npm ci` e `npm run build`. Depois, execute `python scripts/package_release.py` para gerar `release/music-map-studio-v1.1.0.zip` com `dist/` e este README na raiz. Use `py -3` no Windows ou `python3` no Linux e no macOS, conforme o comando disponível para Python 3.
 
 ### Executar o pacote extraído
 

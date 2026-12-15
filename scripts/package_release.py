@@ -22,5 +22,5 @@ def make_zip(dist: Path, readme: Path, output: Path) -> Path:
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1]
-    output = root / "release" / "music-map-studio-v1.zip"
+    output = root / "release" / "music-map-studio-v1.1.0.zip"
     print(make_zip(root / "dist", root / "README.md", output))
